@@ -10,35 +10,44 @@ const CAT_COLOR = {
   Activities: '#8b5cf6', Shopping: '#ec4899', Other: '#64748b', General: '#64748b',
 }
 const catColor = (c) => CAT_COLOR[c] || '#64748b'
-
-function inPeriod(iso, period) {
-  if (!iso || period === 'all') return true
-  const d = new Date(iso + 'T00:00:00'), now = new Date()
-  if (period === 'this') return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth()
-  if (period === 'last') {
-    const m = new Date(now.getFullYear(), now.getMonth() - 1, 1)
-    return d.getFullYear() === m.getFullYear() && d.getMonth() === m.getMonth()
-  }
-  if (period === '3m') { const c = new Date(now); c.setMonth(c.getMonth() - 3); return d >= c }
-  return true
-}
+const PERSON_COLORS = ['#f15a29', '#3b82f6', '#8b5cf6', '#ec4899', '#0ea5a3', '#f6b93b', '#ef4444']
+const inr = (v) => `≈ ₹${Math.round(v || 0).toLocaleString('en-IN')}`
 
 export default function ExpensesView({ trip, members, onChange, refreshKey, rates }) {
   const [rows, setRows] = useState(null)
+  const [bal, setBal] = useState(null)
   const [modal, setModal] = useState(null)
-  const [filters, setFilters] = useState({ period: 'all', spender: 'all', category: 'all', q: '' })
+  const [filters, setFilters] = useState({ spender: 'all', category: 'all', q: '' })
   const nameOf = (id) => members.find(m => m.id === id)?.display_name || '—'
   const toINR = (amt, ccy) => (rates?.[ccy] != null ? amt * rates[ccy] : 0)
 
   const load = () => api.expenses(trip.id).then(setRows).catch(() => setRows([]))
   useEffect(() => { load() }, [trip.id, refreshKey])
+  useEffect(() => { api.balances(trip.id).then(setBal).catch(() => setBal(null)) }, [trip.id, refreshKey])
 
-  const categories = useMemo(
-    () => [...new Set((rows || []).map(e => e.category))].sort(), [rows])
+  const balMap = useMemo(
+    () => Object.fromEntries((bal?.members || []).map(m => [m.member_id, m.approx_base])), [bal])
 
+  const categories = useMemo(() => [...new Set((rows || []).map(e => e.category))].sort(), [rows])
+
+  // Per-person standing (trip-wide, not filtered): paid, share, net — ranked by paid.
+  const total = (rows || []).reduce((s, e) => s + toINR(e.orig_amount, e.orig_currency), 0)
+  const persons = useMemo(() => {
+    const paid = {}, share = {}
+    ;(rows || []).forEach(e => {
+      paid[e.paid_by_member_id] = (paid[e.paid_by_member_id] || 0) + toINR(e.orig_amount, e.orig_currency)
+      e.splits.forEach(s => { share[s.member_id] = (share[s.member_id] || 0) + toINR(s.computed_amount, e.orig_currency) })
+    })
+    return members.filter(m => m.active).map(m => ({
+      id: m.id, name: m.display_name,
+      paid: paid[m.id] || 0, share: share[m.id] || 0,
+      net: balMap[m.id] ?? ((paid[m.id] || 0) - (share[m.id] || 0)),
+    })).sort((a, b) => b.paid - a.paid)
+  }, [rows, members, rates, balMap])
+
+  // Filtered list (paid-by / category / search)
   const filtered = useMemo(() => {
     let r = rows || []
-    r = r.filter(e => inPeriod(e.spent_at, filters.period))
     if (filters.spender !== 'all') r = r.filter(e => e.paid_by_member_id === filters.spender)
     if (filters.category !== 'all') r = r.filter(e => e.category === filters.category)
     const q = filters.q.trim().toLowerCase()
@@ -49,14 +58,7 @@ export default function ExpensesView({ trip, members, onChange, refreshKey, rate
     return r
   }, [rows, filters, members])
 
-  const kpi = useMemo(() => {
-    const total = filtered.reduce((s, e) => s + toINR(e.orig_amount, e.orig_currency), 0)
-    const byCat = {}
-    filtered.forEach(e => { byCat[e.category] = (byCat[e.category] || 0) + toINR(e.orig_amount, e.orig_currency) })
-    const top = Object.entries(byCat).sort((a, b) => b[1] - a[1])[0]
-    return { total, n: filtered.length, avg: filtered.length ? total / filtered.length : 0, topCat: top?.[0], topVal: top?.[1] || 0 }
-  }, [filtered, rates])
-
+  const filteredTotal = filtered.reduce((s, e) => s + toINR(e.orig_amount, e.orig_currency), 0)
   const del = async (e, ev) => {
     ev.stopPropagation()
     if (!confirm('Delete this expense?')) return
@@ -64,40 +66,55 @@ export default function ExpensesView({ trip, members, onChange, refreshKey, rate
   }
   const onSaved = async () => { setModal(null); await load(); onChange?.() }
   const canAdd = members.filter(m => m.active).length > 0
-  const inr = (v) => `≈ ₹${Math.round(v).toLocaleString('en-IN')}`
 
   return (
     <div className="space-y-4">
       <FilterBar members={members} categories={categories} value={filters} onChange={setFilters} />
-
-      {/* KPI overview — scrolls on mobile, grid on desktop */}
-      <div className="grid grid-flow-col auto-cols-[44%] gap-3 overflow-x-auto no-scrollbar pb-1 -mx-1 px-1
-                      sm:mx-0 sm:px-0 sm:grid-flow-row sm:auto-cols-auto sm:grid-cols-2 lg:grid-cols-4 sm:overflow-visible">
-        <Kpi label="Total spent" value={inr(kpi.total)} sub={`${kpi.n} expense${kpi.n === 1 ? '' : 's'}`} color="#15406e" />
-        <Kpi label="Transactions" value={kpi.n} sub="in view" color="#f15a29" />
-        <Kpi label="Avg / expense" value={inr(kpi.avg)} sub="across currencies" color="#3b82f6" />
-        <Kpi label="Top category" value={kpi.topCat || '—'} sub={kpi.topCat ? inr(kpi.topVal) : ''} color="#8b5cf6" />
-      </div>
-
-      <button onClick={() => canAdd && setModal('new')} disabled={!canAdd}
-        className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-semibold
-                   text-white bg-[#f15a29] hover:bg-[#d94e1f] disabled:opacity-50 shadow-sm">
-        <Plus size={18} /> Add expense
-      </button>
       {!canAdd && <p className="text-[12px] text-slate-400 text-center">Add people on the People tab first.</p>}
 
-      {/* Transactions card: header + search + list */}
+      {/* Per-person KPI cards — scroll on mobile, grid on desktop */}
+      <div className="grid grid-flow-col auto-cols-[62%] gap-3 overflow-x-auto no-scrollbar pb-1 -mx-1 px-1
+                      sm:mx-0 sm:px-0 sm:grid-flow-row sm:auto-cols-auto sm:grid-cols-2 lg:grid-cols-3 sm:overflow-visible">
+        <div className="glass p-3.5 border-l-4" style={{ borderLeftColor: '#0d2b52' }}>
+          <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Total spend</div>
+          <div className="text-xl font-extrabold text-[#15406e] tnum mt-0.5">{inr(total)}</div>
+          <div className="text-[11px] text-slate-400 mt-0.5">{(rows || []).length} expense{(rows || []).length === 1 ? '' : 's'}</div>
+        </div>
+        {persons.map((p, i) => (
+          <div key={p.id} className="glass p-3.5 border-l-4" style={{ borderLeftColor: PERSON_COLORS[i % PERSON_COLORS.length] }}>
+            <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 truncate">{p.name}</div>
+            <div className="text-xl font-extrabold text-[#15406e] tnum mt-0.5">
+              {inr(p.paid)}<span className="text-[11px] font-semibold text-slate-400"> paid</span>
+            </div>
+            <div className="text-[11px] text-slate-400 mt-0.5 truncate">
+              share {inr(p.share)} ·{' '}
+              {p.net > 0.5 ? <span className="text-emerald-600 font-semibold">gets {inr(p.net)}</span>
+                : p.net < -0.5 ? <span className="text-red-500 font-semibold">owes {inr(-p.net)}</span>
+                : <span>settled</span>}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Transactions card: header (+ desktop add) + search + list */}
       <div className="glass p-4">
         <div className="flex items-center justify-between gap-3 mb-3">
           <div>
             <div className="font-bold text-[#15406e]">Transactions</div>
-            <div className="text-[12px] text-slate-400">{filtered.length} shown · {inr(kpi.total)}</div>
+            <div className="text-[12px] text-slate-400">{filtered.length} shown · {inr(filteredTotal)}</div>
           </div>
-          <div className="relative w-40 sm:w-64">
-            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input value={filters.q} onChange={e => setFilters(f => ({ ...f, q: e.target.value }))}
-              placeholder="Search anything…"
-              className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400/40" />
+          <div className="flex items-center gap-2">
+            <div className="relative w-36 sm:w-56">
+              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input value={filters.q} onChange={e => setFilters(f => ({ ...f, q: e.target.value }))}
+                placeholder="Search anything…"
+                className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400/40" />
+            </div>
+            <button onClick={() => canAdd && setModal('new')} disabled={!canAdd}
+              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-semibold
+                         text-white bg-[#f15a29] hover:bg-[#d94e1f] disabled:opacity-50 shrink-0">
+              <Plus size={16} /> Add
+            </button>
           </div>
         </div>
 
@@ -149,21 +166,21 @@ export default function ExpensesView({ trip, members, onChange, refreshKey, rate
         )}
       </div>
 
+      {/* Mobile floating add button */}
+      {canAdd && (
+        <button onClick={() => setModal('new')}
+          className="sm:hidden fixed bottom-5 right-5 z-30 w-14 h-14 rounded-full bg-[#f15a29] hover:bg-[#d94e1f]
+                     text-white shadow-lg flex items-center justify-center active:scale-95 transition-transform"
+          aria-label="Add expense">
+          <Plus size={26} />
+        </button>
+      )}
+
       {modal && (
         <ExpenseModal trip={trip} members={members}
           expense={modal === 'new' ? null : modal}
           onClose={() => setModal(null)} onSaved={onSaved} />
       )}
-    </div>
-  )
-}
-
-function Kpi({ label, value, sub, color }) {
-  return (
-    <div className="glass p-3.5 border-l-4" style={{ borderLeftColor: color }}>
-      <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 truncate">{label}</div>
-      <div className="text-lg font-extrabold text-[#15406e] tnum mt-0.5 truncate">{value}</div>
-      {sub && <div className="text-[11px] text-slate-400 mt-0.5 truncate">{sub}</div>}
     </div>
   )
 }

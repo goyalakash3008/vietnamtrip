@@ -1,33 +1,12 @@
 import { RotateCcw } from 'lucide-react'
 
-const PERIODS = [
-  ['all', 'All'],
-  ['this', 'This month'],
-  ['last', 'Last month'],
-  ['3m', 'Last 3M'],
-]
-
-// Hisaab-style controls row: Period segmented · Spender chips · Category select · Reset.
+// Hisaab-style controls row: Spender chips · Category select · Reset.
 export default function FilterBar({ members, categories, value, onChange }) {
   const set = (patch) => onChange({ ...value, ...patch })
-  const active = (v) => v.period !== 'all' || v.spender !== 'all' || v.category !== 'all' || v.q
+  const active = value.spender !== 'all' || value.category !== 'all' || value.q
 
   return (
     <div className="glass p-3 flex flex-wrap items-center gap-x-5 gap-y-3">
-      {/* Period */}
-      <div className="flex items-center gap-2">
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Period</span>
-        <div className="flex rounded-lg bg-slate-100 p-0.5">
-          {PERIODS.map(([k, label]) => (
-            <button key={k} onClick={() => set({ period: k })}
-              className={`px-2.5 py-1 rounded-md text-[12px] font-semibold whitespace-nowrap transition-all
-                ${value.period === k ? 'bg-[#15406e] text-white shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
-
       {/* Spender */}
       <div className="flex items-center gap-2 min-w-0">
         <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Paid by</span>
@@ -49,8 +28,8 @@ export default function FilterBar({ members, categories, value, onChange }) {
         </select>
       </div>
 
-      {active(value) && (
-        <button onClick={() => onChange({ period: 'all', spender: 'all', category: 'all', q: '' })}
+      {active && (
+        <button onClick={() => onChange({ spender: 'all', category: 'all', q: '' })}
           className="ml-auto flex items-center gap-1 text-[12px] font-semibold text-[#f15a29] hover:underline">
           <RotateCcw size={13} /> Reset
         </button>
