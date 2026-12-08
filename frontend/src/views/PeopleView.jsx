@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { UserPlus, Trash2, Mail, Loader2, User, KeyRound } from 'lucide-react'
+import { UserPlus, Trash2, Mail, Loader2, User, KeyRound, Eye, EyeOff } from 'lucide-react'
 import { api } from '../api'
 
 export default function PeopleView({ trip }) {
@@ -11,6 +11,7 @@ export default function PeopleView({ trip }) {
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  const [showPw, setShowPw] = useState(false)
 
   const load = () => api.trip(trip.id).then(t => setMembers(t.members)).catch(() => setMembers([]))
   useEffect(() => { load() }, [trip.id])
@@ -61,8 +62,15 @@ export default function PeopleView({ trip }) {
             <input value={email} onChange={e => setEmail(e.target.value)} placeholder="Email (optional, for Google sign-in)" className={inputCls} />
           ) : (
             <div className="flex flex-col sm:flex-row gap-2">
-              <input value={username} onChange={e => setUsername(e.target.value)} placeholder="Username" autoComplete="off" className={inputCls} />
-              <input value={password} onChange={e => setPassword(e.target.value)} type="password" placeholder="Password" autoComplete="new-password" className={inputCls} />
+              <input value={username} onChange={e => setUsername(e.target.value)} placeholder="Username" autoComplete="off" className={inputCls + ' flex-1'} />
+              <div className="relative flex-1">
+                <input value={password} onChange={e => setPassword(e.target.value)} type={showPw ? 'text' : 'password'} placeholder="Password" autoComplete="new-password" className={inputCls + ' pr-10'} />
+                <button type="button" onClick={() => setShowPw(s => !s)} tabIndex={-1}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  aria-label={showPw ? 'Hide password' : 'Show password'}>
+                  {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
             </div>
           )}
           <button onClick={add} disabled={busy || !canAdd}
