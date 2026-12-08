@@ -88,25 +88,22 @@ export default function ExpensesView({ trip, members, onChange, refreshKey, rate
       <FilterBar members={members} categories={categories} value={filters} onChange={setFilters} />
       {!canAdd && <p className="text-[12px] text-slate-400 text-center">Add people on the People tab first.</p>}
 
-      {/* Per-person KPI cards — scroll on mobile, grid on desktop */}
-      <div className="grid grid-flow-col auto-cols-[62%] gap-3 overflow-x-auto no-scrollbar pb-1 -mx-1 px-1
-                      sm:mx-0 sm:px-0 sm:grid-flow-row sm:auto-cols-auto sm:grid-cols-2 lg:grid-cols-3 sm:overflow-visible">
-        <div className="glass p-3.5 border-l-4" style={{ borderLeftColor: '#0d2b52' }}>
-          <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Total spend</div>
-          <div className="text-xl font-extrabold text-[#15406e] tnum mt-0.5">{inr(total)}</div>
-          <div className="text-[11px] text-slate-400 mt-0.5">{(rows || []).length} expense{(rows || []).length === 1 ? '' : 's'}</div>
+      {/* Per-person KPI cards — compact grid */}
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
+        <div className="glass p-3 border-l-4" style={{ borderLeftColor: '#0d2b52' }}>
+          <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 truncate">Total spend</div>
+          <div className="text-lg font-extrabold text-[#15406e] tnum mt-0.5 truncate">{inr(total)}</div>
+          <div className="text-[11px] text-slate-400 truncate">{(rows || []).length} expense{(rows || []).length === 1 ? '' : 's'}</div>
         </div>
         {persons.map((p, i) => (
-          <div key={p.id} className="glass p-3.5 border-l-4" style={{ borderLeftColor: PERSON_COLORS[i % PERSON_COLORS.length] }}>
-            <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 truncate">{p.name}</div>
-            <div className="text-xl font-extrabold text-[#15406e] tnum mt-0.5">
-              {inr(p.paid)}<span className="text-[11px] font-semibold text-slate-400"> paid</span>
-            </div>
-            <div className="text-[11px] text-slate-400 mt-0.5 truncate">
-              share {inr(p.share)} ·{' '}
-              {p.net > 0.5 ? <span className="text-emerald-600 font-semibold">gets {inr(p.net)}</span>
-                : p.net < -0.5 ? <span className="text-red-500 font-semibold">owes {inr(-p.net)}</span>
-                : <span>settled</span>}
+          <div key={p.id} className="glass p-3 border-l-4" style={{ borderLeftColor: PERSON_COLORS[i % PERSON_COLORS.length] }}>
+            <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 truncate">{p.name}</div>
+            <div className="text-lg font-extrabold text-[#15406e] tnum mt-0.5 truncate">{inr(p.paid)}</div>
+            <div className="text-[11px] text-slate-400 truncate">paid · share {inr(p.share)}</div>
+            <div className="text-[11px] font-semibold truncate">
+              {p.net > 0.5 ? <span className="text-emerald-600">gets {inr(p.net)}</span>
+                : p.net < -0.5 ? <span className="text-red-500">owes {inr(-p.net)}</span>
+                : <span className="text-slate-400">settled</span>}
             </div>
           </div>
         ))}
@@ -114,23 +111,23 @@ export default function ExpensesView({ trip, members, onChange, refreshKey, rate
 
       {/* Transactions card: header (+ desktop add) + search + list */}
       <div className="glass p-4">
-        <div className="flex items-center justify-between gap-3 mb-3">
-          <div>
-            <div className="font-bold text-[#15406e]">Transactions</div>
-            <div className="text-[12px] text-slate-400">{filtered.length} shown · {inr(filteredTotal)}</div>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="relative w-36 sm:w-56">
-              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input value={filters.q} onChange={e => setFilters(f => ({ ...f, q: e.target.value }))}
-                placeholder="Search anything…"
-                className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400/40" />
+        <div className="mb-3">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <div className="font-bold text-[#15406e]">Transactions</div>
+              <div className="text-[12px] text-slate-400">{filtered.length} shown · {inr(filteredTotal)}</div>
             </div>
             <button onClick={() => canAdd && setModal('new')} disabled={!canAdd}
               className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-semibold
                          text-white bg-[#f15a29] hover:bg-[#d94e1f] disabled:opacity-50 shrink-0">
-              <Plus size={16} /> Add
+              <Plus size={16} /> Add expense
             </button>
+          </div>
+          <div className="relative mt-2.5">
+            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input value={filters.q} onChange={e => setFilters(f => ({ ...f, q: e.target.value }))}
+              placeholder="Search anything…"
+              className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400/40" />
           </div>
         </div>
 

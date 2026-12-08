@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
-  Receipt, Scale, HandCoins, Users, LogOut, Loader2, Plus, PlaneTakeoff, ChevronDown,
+  Receipt, Scale, HandCoins, Users, LogOut, Loader2, Plus, PlaneTakeoff,
 } from 'lucide-react'
 import { api, getToken, setToken } from './api'
 import VNMark from './components/Logo'
@@ -39,7 +39,6 @@ export default function App() {
   const [members, setMembers] = useState([])
   const [refreshKey, setRefreshKey] = useState(0)
   const [showNewTrip, setShowNewTrip] = useState(false)
-  const [switchOpen, setSwitchOpen] = useState(false)
   const [rates, setRates] = useState(null)
   const [ratesDate, setRatesDate] = useState(null)
 
@@ -158,8 +157,6 @@ export default function App() {
           <EmptyTrips onNew={() => setShowNewTrip(true)} />
         ) : (
           <>
-            <TripBar trip={currentTrip} trips={trips} onSwitch={(id) => { setTripId(id); setSwitchOpen(false) }}
-              open={switchOpen} setOpen={setSwitchOpen} onNew={() => setShowNewTrip(true)} />
             <RatesStrip rates={rates} date={ratesDate} onRefresh={refreshRates} />
             <section className="mt-5">
               <div className="section-head">
@@ -176,36 +173,6 @@ export default function App() {
       </div>
 
       {showNewTrip && <CreateTripModal onClose={() => setShowNewTrip(false)} onCreated={onTripCreated} />}
-    </div>
-  )
-}
-
-function TripBar({ trip, trips, onSwitch, open, setOpen, onNew }) {
-  return (
-    <div className="panel-navy px-5 py-4 flex items-center justify-between relative">
-      <div className="flex items-center gap-3 min-w-0">
-        <PlaneTakeoff size={22} className="opacity-90 shrink-0" />
-        <div className="min-w-0">
-          <button onClick={() => trips.length > 1 && setOpen(!open)} className="flex items-center gap-1.5 font-bold text-lg leading-tight">
-            <span className="truncate">{trip?.name || 'Trip'}</span>
-            {trips.length > 1 && <ChevronDown size={16} className="opacity-70" />}
-          </button>
-          <div className="text-[12px] text-white/70">{trip?.base_currency ? `home ${trip.base_currency}` : ''}</div>
-        </div>
-      </div>
-      <button onClick={onNew} className="flex items-center gap-1.5 text-sm font-semibold bg-white/15 hover:bg-white/25 px-3 py-1.5 rounded-lg">
-        <Plus size={16} /> New trip
-      </button>
-      {open && trips.length > 1 && (
-        <div className="absolute left-5 top-16 z-20 bg-white rounded-xl shadow-xl border border-[var(--border)] py-1 min-w-[200px]">
-          {trips.map(t => (
-            <button key={t.id} onClick={() => onSwitch(t.id)}
-              className={`w-full text-left px-4 py-2 text-sm hover:bg-slate-50 ${t.id === trip?.id ? 'font-bold text-[#f15a29]' : 'text-slate-600'}`}>
-              {t.name}
-            </button>
-          ))}
-        </div>
-      )}
     </div>
   )
 }

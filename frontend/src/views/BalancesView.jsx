@@ -19,22 +19,21 @@ export default function BalancesView({ trip, refreshKey }) {
 
   return (
     <div className="space-y-4">
-      {/* Per-person net — cards like the Expenses KPIs */}
-      <div className="grid grid-flow-col auto-cols-[62%] gap-3 overflow-x-auto no-scrollbar pb-1 -mx-1 px-1
-                      sm:mx-0 sm:px-0 sm:grid-flow-row sm:auto-cols-auto sm:grid-cols-2 lg:grid-cols-3 sm:overflow-visible">
+      {/* Per-person net — compact grid, like the Expenses KPIs */}
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
         {ranked.map((m, i) => {
           const net = m.approx_base
           const entries = Object.entries(m.balances)
           return (
-            <div key={m.member_id} className="glass p-3.5 border-l-4" style={{ borderLeftColor: PERSON_COLORS[i % PERSON_COLORS.length] }}>
-              <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 truncate">{m.display_name}</div>
-              <div className={`text-lg font-extrabold tnum mt-0.5 ${net > 0.5 ? 'text-emerald-600' : net < -0.5 ? 'text-red-500' : 'text-slate-500'}`}>
+            <div key={m.member_id} className="glass p-3 border-l-4" style={{ borderLeftColor: PERSON_COLORS[i % PERSON_COLORS.length] }}>
+              <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 truncate">{m.display_name}</div>
+              <div className={`text-base font-extrabold tnum mt-0.5 truncate ${net > 0.5 ? 'text-emerald-600' : net < -0.5 ? 'text-red-500' : 'text-slate-500'}`}>
                 {net > 0.5 ? `is owed ${inr(net)}` : net < -0.5 ? `owes ${inr(net)}` : 'settled'}
               </div>
               {entries.length > 0 && (
                 <div className="flex flex-wrap gap-1 mt-1.5">
                   {entries.map(([ccy, amt]) => (
-                    <span key={ccy} className={`text-[11px] font-semibold px-1.5 py-0.5 rounded-md tnum ${amt > 0 ? 'bg-emerald-50 text-emerald-600' : 'bg-red-50 text-red-500'}`}>
+                    <span key={ccy} className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-md tnum ${amt > 0 ? 'bg-emerald-50 text-emerald-600' : 'bg-red-50 text-red-500'}`}>
                       {fmtSigned(amt, ccy)}
                     </span>
                   ))}
