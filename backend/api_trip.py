@@ -182,28 +182,49 @@ def update_trip(trip_id: int, body: dict, request: Request):
 # ── members ──────────────────────────────────────────────────────────────────────
 @router.post("/trips/{trip_id}/members")
 def add_member(trip_id: int, body: dict, request: Request):
+    """Add a trip member. Two sign-in modes (name is always required):
+      - email:  display_name + email  → Google sign-in (links by email)
+      - login:  display_name + username + password → password sign-in
+    Omit both for a split-only member who can't sign in."""
     user = _acting_user(request)
     name = (body.get("display_name") or "").strip()
-    email = (body.get("email") or "").strip().lower() or None
     if not name:
         raise HTTPException(400, "A name is required")
+    username = (body.get("username") or "").strip().lower() or None
+    password = body.get("password") or None
+    email = (body.get("email") or "").strip().lower() or None
+
     conn = get_conn()
     _trip_or_404(conn, trip_id); _require_member(conn, trip_id, user)
-    if email and conn.execute("SELECT 1 FROM trip_members WHERE trip_id=? AND email=?",
-                              (trip_id, email)).fetchone():
-        conn.close(); raise HTTPException(400, "Someone with that email is already in this trip")
-    # Invite: make a users row so they can sign in with Google by this email.
     linked_user_id = None
-    if email:
+
+    if username or password:
+        if not username or not password:
+            conn.close(); raise HTTPException(400, "Both a username and a password are required")
+        if conn.execute("SELECT 1 FROM users WHERE LOWER(username)=?", (username,)).fetchone():
+            conn.close(); raise HTTPException(400, "That username is already taken")
+        email = f"{username}@vn.local"
+        if conn.execute("SELECT 1 FROM trip_members WHERE trip_id=? AND email=?", (trip_id, email)).fetchone():
+            conn.close(); raise HTTPException(400, "That username is already in this trip")
+        conn.execute(
+            "INSERT INTO users (email, name, role, active, username, password_hash) VALUES (?,?,?,1,?,?)",
+            (email, name, "member", username, _auth.hash_password(password)))
+        row = conn.execute("SELECT id FROM users WHERE email=?", (email,)).fetchone()
+        linked_user_id = row["id"] if row else None
+    elif email:
+        if conn.execute("SELECT 1 FROM trip_members WHERE trip_id=? AND email=?", (trip_id, email)).fetchone():
+            conn.close(); raise HTTPException(400, "Someone with that email is already in this trip")
         conn.execute("INSERT OR IGNORE INTO users (email, name, role, active) VALUES (?,?,?,1)",
                      (email, name, "member"))
         row = conn.execute("SELECT id FROM users WHERE email=?", (email,)).fetchone()
         linked_user_id = row["id"] if row else None
+
     cur = conn.execute(
         "INSERT INTO trip_members (trip_id, user_id, display_name, email, role) VALUES (?,?,?,?,?)",
         (trip_id, linked_user_id, name, email, "member"))
     mid = cur.lastrowid
-    _log(conn, trip_id, user, "create", "member", mid, {"name": name, "email": email})
+    _log(conn, trip_id, user, "create", "member", mid,
+         {"name": name, "mode": "login" if username else ("email" if email else "none")})
     conn.commit(); conn.close()
     return {"id": mid}
 
