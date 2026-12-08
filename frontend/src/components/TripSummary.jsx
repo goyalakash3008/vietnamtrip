@@ -4,7 +4,7 @@ import { api } from '../api'
 import { fmt } from '../format'
 
 const CAT_COLOR = {
-  Food: '#f6b93b', Stay: '#15406e', Transport: '#0ea5a3',
+  Food: '#f6b93b', Stay: '#15406e', Transport: '#f15a29',
   Activities: '#8b5cf6', Shopping: '#ec4899', Other: '#64748b', General: '#94a3b8',
 }
 const colorFor = (c) => CAT_COLOR[c] || '#94a3b8'

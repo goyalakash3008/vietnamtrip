@@ -25,7 +25,7 @@ export default function CreateTripModal({ onClose, onCreated }) {
         <div className="flex justify-end gap-2">
           <button onClick={onClose} className="px-4 py-2 rounded-lg text-sm font-semibold text-slate-500 hover:bg-slate-100">Cancel</button>
           <button onClick={submit} disabled={busy || !name.trim()}
-            className="px-4 py-2 rounded-lg text-sm font-semibold text-white bg-[#0ea5a3] hover:bg-[#0c8f8d] disabled:opacity-50 flex items-center gap-2">
+            className="px-4 py-2 rounded-lg text-sm font-semibold text-white bg-[#f15a29] hover:bg-[#d94e1f] disabled:opacity-50 flex items-center gap-2">
             {busy && <Loader2 size={15} className="animate-spin" />} Create
           </button>
         </div>
@@ -33,13 +33,13 @@ export default function CreateTripModal({ onClose, onCreated }) {
       {err && <div className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2 mb-4">{err}</div>}
       <label className="block text-xs font-semibold text-slate-500 mb-1">Trip name</label>
       <input autoFocus value={name} onChange={e => setName(e.target.value)} placeholder="Vietnam 2026"
-        className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm mb-4 focus:outline-none focus:ring-2 focus:ring-teal-400/40" />
+        className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm mb-4 focus:outline-none focus:ring-2 focus:ring-orange-400/40" />
       <label className="block text-xs font-semibold text-slate-500 mb-1">Home currency (for the ≈ hint)</label>
       <div className="flex gap-2">
         {CCY_LIST.map(c => (
           <button key={c} onClick={() => setBase(c)}
             className={`px-4 py-2 rounded-xl text-sm font-semibold border ${base === c
-              ? 'border-[#0ea5a3] bg-[var(--teal-soft)] text-[#0ea5a3]' : 'border-slate-200 text-slate-500'}`}>
+              ? 'border-[#f15a29] bg-[var(--teal-soft)] text-[#f15a29]' : 'border-slate-200 text-slate-500'}`}>
             {c}
           </button>
         ))}

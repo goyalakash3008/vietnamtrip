@@ -97,7 +97,7 @@ export default function ExpenseModal({ trip, members, expense, onClose, onSaved 
     } catch (e) { setErr(e.message); setBusy(false) }
   }
 
-  const inputCls = "w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-400/40"
+  const inputCls = "w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400/40"
 
   return (
     <Modal title={editing ? 'Edit expense' : 'Add expense'} onClose={onClose}
@@ -105,7 +105,7 @@ export default function ExpenseModal({ trip, members, expense, onClose, onSaved 
         <div className="flex justify-end gap-2">
           <button onClick={onClose} className="px-4 py-2 rounded-lg text-sm font-semibold text-slate-500 hover:bg-slate-100">Cancel</button>
           <button onClick={save} disabled={busy || mismatch}
-            className="px-4 py-2 rounded-lg text-sm font-semibold text-white bg-[#0ea5a3] hover:bg-[#0c8f8d] disabled:opacity-50 flex items-center gap-2">
+            className="px-4 py-2 rounded-lg text-sm font-semibold text-white bg-[#f15a29] hover:bg-[#d94e1f] disabled:opacity-50 flex items-center gap-2">
             {busy && <Loader2 size={15} className="animate-spin" />} {editing ? 'Save' : 'Add expense'}
           </button>
         </div>
@@ -126,7 +126,7 @@ export default function ExpenseModal({ trip, members, expense, onClose, onSaved 
             {CCY_LIST.map(c => (
               <button key={c} onClick={() => setCcy(c)}
                 className={`px-3 py-2.5 rounded-xl text-sm font-semibold border ${ccy === c
-                  ? 'border-[#0ea5a3] bg-[var(--teal-soft)] text-[#0ea5a3]' : 'border-slate-200 text-slate-500'}`}>{c}</button>
+                  ? 'border-[#f15a29] bg-[var(--teal-soft)] text-[#f15a29]' : 'border-slate-200 text-slate-500'}`}>{c}</button>
             ))}
           </div>
         </div>
@@ -160,7 +160,7 @@ export default function ExpenseModal({ trip, members, expense, onClose, onSaved 
           {METHODS.map(m => (
             <button key={m.key} onClick={() => setMethod(m.key)}
               className={`px-2.5 py-1 rounded-lg text-[12px] font-semibold ${method === m.key
-                ? 'bg-[#0ea5a3] text-white' : 'text-slate-500 hover:bg-slate-100'}`}>{m.label}</button>
+                ? 'bg-[#f15a29] text-white' : 'text-slate-500 hover:bg-slate-100'}`}>{m.label}</button>
           ))}
         </div>
       </div>
@@ -170,7 +170,7 @@ export default function ExpenseModal({ trip, members, expense, onClose, onSaved 
           const on = ids.includes(m.id)
           return (
             <div key={m.id} className={`flex items-center gap-3 px-3 py-2 ${on ? '' : 'opacity-50'}`}>
-              <input type="checkbox" checked={on} onChange={() => toggle(m.id)} className="accent-[#0ea5a3] w-4 h-4" />
+              <input type="checkbox" checked={on} onChange={() => toggle(m.id)} className="accent-[#f15a29] w-4 h-4" />
               <div className="flex-1 text-sm text-slate-700">{m.display_name}</div>
               {on && method !== 'equal' && (
                 <input type="number" inputMode="decimal" value={vals[m.id] ?? ''} placeholder={method === 'pct' ? '%' : method === 'shares' ? 'shares' : '0'}

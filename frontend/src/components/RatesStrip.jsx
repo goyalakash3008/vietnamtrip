@@ -22,13 +22,13 @@ export default function RatesStrip({ rates, date, onRefresh }) {
 
   return (
     <div className="flex items-center gap-2 mt-2 px-3 py-2 rounded-xl bg-white/60 border border-[var(--border)] text-[12px] text-slate-500">
-      <TrendingUp size={14} className="text-[#0ea5a3] shrink-0" />
+      <TrendingUp size={14} className="text-[#f15a29] shrink-0" />
       <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 flex-1 min-w-0 tnum">
         {ls.map((l, i) => <span key={i}>{l}</span>)}
       </div>
       <span className="hidden sm:inline text-slate-300">·</span>
       <span className="hidden sm:inline text-slate-400">indicative</span>
-      <button onClick={refresh} className="text-slate-400 hover:text-[#0ea5a3] p-0.5 shrink-0" aria-label="Refresh rates">
+      <button onClick={refresh} className="text-slate-400 hover:text-[#f15a29] p-0.5 shrink-0" aria-label="Refresh rates">
         <RefreshCw size={13} className={spinning ? 'animate-spin' : ''} />
       </button>
     </div>

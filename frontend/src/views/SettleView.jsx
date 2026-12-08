@@ -28,7 +28,7 @@ export default function SettleView({ trip, members, rates, refreshKey, onChange 
     <div className="space-y-4">
       <button onClick={() => canAdd && setModal({})} disabled={!canAdd}
         className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-semibold
-                   text-white bg-[#0ea5a3] hover:bg-[#0c8f8d] disabled:opacity-50 shadow-sm">
+                   text-white bg-[#f15a29] hover:bg-[#d94e1f] disabled:opacity-50 shadow-sm">
         <Plus size={18} /> Record a payment
       </button>
       {!canAdd && <p className="text-[12px] text-slate-400 text-center">Add at least two people first.</p>}
@@ -59,7 +59,7 @@ export default function SettleView({ trip, members, rates, refreshKey, onChange 
                 <button onClick={() => setModal({
                   from_member_id: o.from_member_id, to_member_id: o.to_member_id,
                   amount: o.amount, currency: o.currency })}
-                  className="text-[12px] font-semibold text-[#0ea5a3] border border-[#0ea5a3] rounded-lg px-2.5 py-1 hover:bg-[var(--teal-soft)]">
+                  className="text-[12px] font-semibold text-[#f15a29] border border-[#f15a29] rounded-lg px-2.5 py-1 hover:bg-[var(--teal-soft)]">
                   Settle
                 </button>
               </div>

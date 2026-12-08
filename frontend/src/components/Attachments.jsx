@@ -67,7 +67,7 @@ export default function Attachments({ trip, expenseId, onFilesQueued }) {
           <Paperclip size={13} /> Attachments
         </label>
         <button type="button" onClick={() => inputRef.current?.click()}
-          className="text-[12px] font-semibold text-[#0ea5a3] hover:underline flex items-center gap-1">
+          className="text-[12px] font-semibold text-[#f15a29] hover:underline flex items-center gap-1">
           {busy ? <Loader2 size={13} className="animate-spin" /> : <Paperclip size={13} />} Add files
         </button>
         <input ref={inputRef} type="file" multiple accept="image/*,application/pdf" onChange={pick} className="hidden" />
@@ -94,7 +94,7 @@ export default function Attachments({ trip, expenseId, onFilesQueued }) {
             </div>
           ))}
           {queued.map((f, i) => (
-            <div key={`q${i}`} className="relative border border-dashed border-[#0ea5a3]/50 rounded-lg overflow-hidden bg-[var(--teal-soft)] aspect-square">
+            <div key={`q${i}`} className="relative border border-dashed border-[#f15a29]/50 rounded-lg overflow-hidden bg-[var(--teal-soft)] aspect-square">
               {f.type?.startsWith('image/') ? (
                 <img src={URL.createObjectURL(f)} alt={f.name} className="w-full h-full object-cover" />
               ) : (
@@ -104,7 +104,7 @@ export default function Attachments({ trip, expenseId, onFilesQueued }) {
               )}
               <button type="button" onClick={() => removeQueued(i)}
                 className="absolute top-0.5 right-0.5 bg-white/90 rounded-md p-0.5 text-slate-600" aria-label="Remove"><X size={12} /></button>
-              <span className="absolute bottom-0 inset-x-0 text-[8px] text-center bg-[#0ea5a3] text-white">pending</span>
+              <span className="absolute bottom-0 inset-x-0 text-[8px] text-center bg-[#f15a29] text-white">pending</span>
             </div>
           ))}
         </div>

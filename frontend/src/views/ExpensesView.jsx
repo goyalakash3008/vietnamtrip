@@ -6,7 +6,7 @@ import ExpenseModal from '../components/ExpenseModal'
 import TripSummary from '../components/TripSummary'
 
 const CAT_COLOR = {
-  Food: '#f6b93b', Stay: '#15406e', Transport: '#0ea5a3',
+  Food: '#f6b93b', Stay: '#15406e', Transport: '#f15a29',
   Activities: '#8b5cf6', Shopping: '#ec4899', Other: '#64748b', General: '#64748b',
 }
 
@@ -32,7 +32,7 @@ export default function ExpensesView({ trip, members, onChange, refreshKey, rate
       <TripSummary trip={trip} refreshKey={refreshKey} />
       <button onClick={() => canAdd && setModal('new')} disabled={!canAdd}
         className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-semibold
-                   text-white bg-[#0ea5a3] hover:bg-[#0c8f8d] disabled:opacity-50 shadow-sm">
+                   text-white bg-[#f15a29] hover:bg-[#d94e1f] disabled:opacity-50 shadow-sm">
         <Plus size={18} /> Add expense
       </button>
       {!canAdd && <p className="text-[12px] text-slate-400 text-center">Add people on the People tab first.</p>}
@@ -41,7 +41,7 @@ export default function ExpensesView({ trip, members, onChange, refreshKey, rate
 
       {rows?.length === 0 && (
         <div className="glass p-10 flex flex-col items-center text-center text-slate-400">
-          <Receipt size={26} className="text-[#0ea5a3] mb-3" />
+          <Receipt size={26} className="text-[#f15a29] mb-3" />
           <p className="font-semibold text-slate-500">No expenses yet</p>
           <p className="text-sm mt-1">Add the first one — a meal, a cab, the cruise.</p>
         </div>

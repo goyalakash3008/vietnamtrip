@@ -53,7 +53,7 @@ export default function SettlementModal({ trip, members, rates, prefill, onClose
     } catch (e) { setErr(e.message); setBusy(false) }
   }
 
-  const inputCls = "w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-400/40"
+  const inputCls = "w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400/40"
 
   return (
     <Modal title="Record a payment" onClose={onClose}
@@ -61,7 +61,7 @@ export default function SettlementModal({ trip, members, rates, prefill, onClose
         <div className="flex justify-end gap-2">
           <button onClick={onClose} className="px-4 py-2 rounded-lg text-sm font-semibold text-slate-500 hover:bg-slate-100">Cancel</button>
           <button onClick={save} disabled={busy}
-            className="px-4 py-2 rounded-lg text-sm font-semibold text-white bg-[#0ea5a3] hover:bg-[#0c8f8d] disabled:opacity-50 flex items-center gap-2">
+            className="px-4 py-2 rounded-lg text-sm font-semibold text-white bg-[#f15a29] hover:bg-[#d94e1f] disabled:opacity-50 flex items-center gap-2">
             {busy && <Loader2 size={15} className="animate-spin" />} Record
           </button>
         </div>
@@ -95,7 +95,7 @@ export default function SettlementModal({ trip, members, rates, prefill, onClose
             {CCY_LIST.map(c => (
               <button key={c} onClick={() => { setCcy(c); if (convert) setRate(defaultRate(c, convCcy, rates)) }}
                 className={`px-3 py-2.5 rounded-xl text-sm font-semibold border ${ccy === c
-                  ? 'border-[#0ea5a3] bg-[var(--teal-soft)] text-[#0ea5a3]' : 'border-slate-200 text-slate-500'}`}>{c}</button>
+                  ? 'border-[#f15a29] bg-[var(--teal-soft)] text-[#f15a29]' : 'border-slate-200 text-slate-500'}`}>{c}</button>
             ))}
           </div>
         </div>
@@ -113,7 +113,7 @@ export default function SettlementModal({ trip, members, rates, prefill, onClose
       </div>
 
       <label className="flex items-center gap-2 mb-2 cursor-pointer">
-        <input type="checkbox" checked={convert} onChange={toggleConvert} className="accent-[#0ea5a3] w-4 h-4" />
+        <input type="checkbox" checked={convert} onChange={toggleConvert} className="accent-[#f15a29] w-4 h-4" />
         <span className="text-sm font-semibold text-slate-600">Convert &amp; settle (clear a debt in another currency)</span>
       </label>
 

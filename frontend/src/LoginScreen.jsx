@@ -52,7 +52,7 @@ export default function LoginScreen({ config = {} }) {
 
       <div className="relative w-full max-w-md">
         <div className="bg-white rounded-2xl shadow-xl border border-slate-100 overflow-hidden">
-          <div className="h-1 bg-gradient-to-r from-[#0ea5a3] via-[#f6b93b] to-[#15406e]" />
+          <div className="h-1 bg-gradient-to-r from-[#f15a29] via-[#f6b93b] to-[#15406e]" />
           <div className="p-8">
             <div className="flex items-center justify-center gap-2.5 mb-7">
               <VNMark size={38} />
@@ -90,15 +90,15 @@ export default function LoginScreen({ config = {} }) {
                 <div>
                   <label className="block text-xs font-semibold text-slate-500 mb-1">Username</label>
                   <input value={username} onChange={e => setUsername(e.target.value)} autoComplete="username"
-                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-400/50 focus:border-teal-400" />
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-orange-400/50 focus:border-orange-400" />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-500 mb-1">Password</label>
                   <input type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password"
-                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-400/50 focus:border-teal-400" />
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-orange-400/50 focus:border-orange-400" />
                 </div>
                 <button type="submit" disabled={busy}
-                  className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-br from-teal-500 to-teal-600 hover:from-teal-600 hover:to-teal-700 text-sm font-semibold text-white shadow-sm active:scale-95 transition-all disabled:opacity-60">
+                  className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-br from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-sm font-semibold text-white shadow-sm active:scale-95 transition-all disabled:opacity-60">
                   {busy && <Loader2 size={16} className="animate-spin" />}
                   {busy ? 'Signing in…' : 'Sign in'}
                 </button>

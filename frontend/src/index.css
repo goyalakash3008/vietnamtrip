@@ -17,10 +17,10 @@
   --navy-mid: #15406e;
   --navy-light: #e8eef6;
 
-  /* Vietnam accent: teal + a warm gold, in the hisaab design family. */
-  --teal: #0ea5a3;
-  --teal-mid: #12b3b0;
-  --teal-soft: rgba(14, 165, 163, 0.10);
+  /* Accent — Hisaab orange (kept var names --teal* for compatibility across components). */
+  --teal: #f15a29;
+  --teal-mid: #f47b50;
+  --teal-soft: rgba(241, 90, 41, 0.10);
   --gold: #f6b93b;
 
   --text-primary: #0f2e52;

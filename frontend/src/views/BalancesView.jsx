@@ -20,7 +20,7 @@ export default function BalancesView({ trip, refreshKey }) {
         <div className="text-sm font-semibold text-slate-600 mb-2">Who owes whom</div>
         {settled ? (
           <div className="glass p-8 flex flex-col items-center text-center text-slate-400">
-            <Scale size={24} className="text-[#0ea5a3] mb-2" />
+            <Scale size={24} className="text-[#f15a29] mb-2" />
             <p className="font-semibold text-slate-500">{anyBalances ? 'All settled up' : 'Nothing to settle yet'}</p>
             <p className="text-sm mt-1">{anyBalances ? 'No one owes anyone.' : 'Add expenses to see balances.'}</p>
           </div>
