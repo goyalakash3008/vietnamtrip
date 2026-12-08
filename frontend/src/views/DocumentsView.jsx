@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Plus, Loader2, Trash2, Eye, FileText, FolderOpen, User } from 'lucide-react'
+import { Plus, Loader2, Trash2, Eye, FileText, FolderOpen, User, Search } from 'lucide-react'
 import { api } from '../api'
 import { docType } from '../docTypes'
 import DocumentModal from '../components/DocumentModal'
@@ -10,10 +10,21 @@ export default function DocumentsView({ trip, members }) {
   const [docs, setDocs] = useState(null)
   const [modal, setModal] = useState(false)
   const [thumbs, setThumbs] = useState({})
+  const [q, setQ] = useState('')
   const urls = useRef([])
 
   const load = () => api.documents(trip.id).then(setDocs).catch(() => setDocs([]))
   useEffect(() => { load() }, [trip.id])
+
+  const filtered = (docs || []).filter(d => {
+    const s = q.trim().toLowerCase()
+    if (!s) return true
+    return (d.title || '').toLowerCase().includes(s)
+      || (d.doc_type || '').toLowerCase().includes(s)
+      || (d.member_name || '').toLowerCase().includes(s)
+      || (d.note || '').toLowerCase().includes(s)
+      || (d.files || []).some(f => (f.filename || '').toLowerCase().includes(s))
+  })
 
   // Build image thumbnails (auth'd blob → object URL).
   useEffect(() => {
@@ -45,13 +56,18 @@ export default function DocumentsView({ trip, members }) {
           <div>
             <div className="font-bold text-[#15406e]">Documents</div>
             <div className="text-[12px] text-slate-400">
-              Tickets, visas, passports, vouchers{docs ? ` · ${docs.length}` : ''}
+              Tickets, visas, passports, vouchers{docs ? ` · ${filtered.length} of ${docs.length}` : ''}
             </div>
           </div>
           <button onClick={() => setModal(true)}
             className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-semibold text-white bg-[#f15a29] hover:bg-[#d94e1f] shrink-0">
             <Plus size={16} /> Add document
           </button>
+        </div>
+        <div className="relative mt-2.5">
+          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search anything…"
+            className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400/40" />
         </div>
       </div>
 
@@ -63,9 +79,11 @@ export default function DocumentsView({ trip, members }) {
           <p className="font-semibold text-slate-500">No documents yet</p>
           <p className="text-sm mt-1 max-w-xs">Add flight tickets, visas, passports, hotel vouchers and attraction tickets here.</p>
         </div>
+      ) : filtered.length === 0 ? (
+        <div className="glass p-8 text-center text-slate-400 text-sm">No documents match your search.</div>
       ) : (
         <div className="space-y-3">
-          {docs.map(d => {
+          {filtered.map(d => {
             const t = docType(d.doc_type)
             return (
               <div key={d.id} className="glass p-4">
