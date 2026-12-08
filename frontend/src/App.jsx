@@ -59,7 +59,10 @@ export default function App() {
     })()
   }, [])
 
-  const authed = !config?.auth_enabled || !!user
+  // Only "authed" once config is known AND (auth is off, or we have a user).
+  // Guarding on `config` avoids firing gated calls during the initial load — which
+  // would 401 and bounce the SPA into a reload loop when auth is on.
+  const authed = !!config && (!config.auth_enabled || !!user)
 
   useEffect(() => {
     if (!authed) return

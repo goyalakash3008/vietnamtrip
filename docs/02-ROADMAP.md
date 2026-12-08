@@ -115,7 +115,16 @@ activity_log   trip_id, actor, action, entity, entity_id, detail   (trust / disp
    foreign amount; paying in INR then needs a manual amount change._
 
 6. **(was 5) polish** — activity log (done), **PDF trip summary**, PWA.
-6. **Deploy** — systemd unit, OAuth redirect URI, Search Console, go live.
+6. **Deploy** — ✅ **LIVE** at https://vn.goyalakash.com (2026-12-09). App under
+   systemd `vietnamtrip-api` (127.0.0.1:8016, EnvironmentFile `/opt/vietnamtrip/vn.env`),
+   Caddy `vn` block now `reverse_proxy 127.0.0.1:8016` (was the static coming-soon),
+   data at `/opt/vietnamtrip/data`, SPA served by FastAPI. Auth ON, reusing the Hisaab
+   "Finance Dashboard" Google client (ID/secret copied into vn.env on the VM).
+   Redeploy with `deploy\push-app.ps1`. **Owner must add the redirect URI**
+   `https://vn.goyalakash.com/api/auth/google/callback` to that OAuth client for Google
+   sign-in to complete. Search Console (Safe Browsing) still optional/pending.
+   _Bug fixed during deploy: the SPA fetched gated endpoints before config loaded,
+   401-looping when auth is on — `authed` now waits for config._
 
 ## Deferred (v2)
 
