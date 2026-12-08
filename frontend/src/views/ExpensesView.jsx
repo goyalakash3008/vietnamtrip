@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react'
 import { Plus, Loader2, Trash2, Receipt, Paperclip } from 'lucide-react'
 import { api } from '../api'
-import { fmt, fmtDate } from '../format'
+import { fmt, fmtDate, approxINR } from '../format'
 import ExpenseModal from '../components/ExpenseModal'
+import TripSummary from '../components/TripSummary'
 
 const CAT_COLOR = {
   Food: '#f6b93b', Stay: '#15406e', Transport: '#0ea5a3',
   Activities: '#8b5cf6', Shopping: '#ec4899', Other: '#64748b', General: '#64748b',
 }
 
-export default function ExpensesView({ trip, members, onChange }) {
+export default function ExpensesView({ trip, members, onChange, refreshKey, rates }) {
   const [rows, setRows] = useState(null)
   const [modal, setModal] = useState(null)   // 'new' | expense object
   const nameOf = (id) => members.find(m => m.id === id)?.display_name || '—'
@@ -28,6 +29,7 @@ export default function ExpensesView({ trip, members, onChange }) {
 
   return (
     <div className="space-y-3">
+      <TripSummary trip={trip} refreshKey={refreshKey} />
       <button onClick={() => canAdd && setModal('new')} disabled={!canAdd}
         className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-semibold
                    text-white bg-[#0ea5a3] hover:bg-[#0c8f8d] disabled:opacity-50 shadow-sm">
@@ -64,7 +66,9 @@ export default function ExpensesView({ trip, members, onChange }) {
             </div>
             <div className="text-right shrink-0">
               <div className="font-bold text-slate-800 tnum">{fmt(e.orig_amount, e.orig_currency)}</div>
-              <div className="text-[11px] text-slate-400">{e.orig_currency}</div>
+              <div className="text-[11px] text-slate-400">
+                {e.orig_currency === 'INR' ? 'INR' : (approxINR(e.orig_amount, e.orig_currency, rates) || e.orig_currency)}
+              </div>
             </div>
             <button onClick={(ev) => del(e, ev)} className="text-slate-300 hover:text-red-500 p-1 shrink-0" aria-label="Delete">
               <Trash2 size={15} />

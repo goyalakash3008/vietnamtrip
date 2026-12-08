@@ -93,8 +93,10 @@ activity_log   trip_id, actor, action, entity, entity_id, detail   (trust / disp
    (`money.py`). UI: Expenses / Balances / People views on the responsive shell.
    Verified end-to-end (INR/USD/VND netting, all split methods, guardrails) and
    in-browser on desktop + mobile; prod build compiles.
-3. **Multi-currency UI** — currency per expense, live-rates strip + ≈INR brackets,
-   daily rate fetch + cache.
+3. **Multi-currency UI** — ✅ **DONE.** Live FX-rates strip (global, with refresh),
+   ≈INR on every expense card, and a trip summary card (total spent ≈INR, per-currency
+   chips, category donut via recharts). Endpoints: `/api/fx/rates`, `/api/fx/refresh`,
+   `/api/trips/{id}/summary`. Verified desktop + mobile; prod build compiles.
 4. **Attachments** — upload, validation, thumbnails, authed serving.
 5. **Settlements + polish** — record settlements incl. convert & settle, activity
    log, category/person summaries (recharts), **PDF trip summary**, PWA.

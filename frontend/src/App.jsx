@@ -6,6 +6,7 @@ import { api, getToken, setToken } from './api'
 import VNMark from './components/Logo'
 import LoginScreen from './LoginScreen'
 import CreateTripModal from './components/CreateTripModal'
+import RatesStrip from './components/RatesStrip'
 import ExpensesView from './views/ExpensesView'
 import BalancesView from './views/BalancesView'
 import PeopleView from './views/PeopleView'
@@ -37,6 +38,8 @@ export default function App() {
   const [refreshKey, setRefreshKey] = useState(0)
   const [showNewTrip, setShowNewTrip] = useState(false)
   const [switchOpen, setSwitchOpen] = useState(false)
+  const [rates, setRates] = useState(null)
+  const [ratesDate, setRatesDate] = useState(null)
 
   const bump = () => setRefreshKey(k => k + 1)
 
@@ -63,7 +66,12 @@ export default function App() {
       setTrips(ts)
       setTripId(id => id || ts[0]?.id || null)
     }).catch(() => setTrips([]))
+    api.fxRates().then(d => { setRates(d.inr_per_unit); setRatesDate(d.date) }).catch(() => {})
   }, [authed])
+
+  const refreshRates = async () => {
+    try { const d = await api.fxRefresh(); setRates(d.inr_per_unit); setRatesDate(d.date) } catch { /* keep old */ }
+  }
 
   // Load current trip's members (payer dropdowns, split lists)
   useEffect(() => {
@@ -119,12 +127,13 @@ export default function App() {
             <>
               <TripBar trip={currentTrip} trips={trips} onSwitch={(id) => { setTripId(id); setSwitchOpen(false) }}
                 open={switchOpen} setOpen={setSwitchOpen} onNew={() => setShowNewTrip(true)} />
+              <RatesStrip rates={rates} date={ratesDate} onRefresh={refreshRates} />
               <section className="mt-5">
                 <div className="section-head">
                   <span className="section-bar" />
                   <div><h2 className="section-title">{current.label}</h2></div>
                 </div>
-                {currentTrip && tab === 'expenses' && <ExpensesView trip={currentTrip} members={members} onChange={bump} />}
+                {currentTrip && tab === 'expenses' && <ExpensesView trip={currentTrip} members={members} onChange={bump} refreshKey={refreshKey} rates={rates} />}
                 {currentTrip && tab === 'balances' && <BalancesView trip={currentTrip} refreshKey={refreshKey} />}
                 {currentTrip && tab === 'people'   && <PeopleView trip={currentTrip} key={refreshKey} />}
                 {tab === 'settle' && <SettlePlaceholder />}

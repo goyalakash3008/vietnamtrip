@@ -6,6 +6,7 @@ so we act as the seeded owner. Per-trip membership is checked for writes.
 """
 import datetime
 import json
+from collections import defaultdict
 
 from fastapi import APIRouter, HTTPException, Request
 
@@ -13,6 +14,7 @@ import auth as _auth
 from db import get_conn
 import money
 import balances as _balances
+import fx
 
 router = APIRouter()
 
@@ -77,6 +79,20 @@ def _expense_out(conn, e) -> dict:
 @router.get("/currencies")
 def currencies():
     return {"base": money.BASE_CURRENCY, "currencies": money.CURRENCIES}
+
+
+# ── FX (display-only ≈base rates) ─────────────────────────────────────────────────
+@router.get("/fx/rates")
+def fx_rates():
+    return {"base": money.BASE_CURRENCY, "inr_per_unit": fx.inr_per_unit(),
+            "date": datetime.date.today().isoformat()}
+
+
+@router.post("/fx/refresh")
+def fx_refresh(request: Request):
+    _acting_user(request)
+    return {"base": money.BASE_CURRENCY, "inr_per_unit": fx.inr_per_unit(force_refresh=True),
+            "date": datetime.date.today().isoformat()}
 
 
 # ── trips ────────────────────────────────────────────────────────────────────────
@@ -313,3 +329,42 @@ def trip_balances(trip_id: int, request: Request):
     _trip_or_404(conn, trip_id)
     conn.close()
     return _balances.compute_balances(trip_id)
+
+
+# ── summary (totals + ≈base, by currency and by category) ─────────────────────────
+@router.get("/trips/{trip_id}/summary")
+def trip_summary(trip_id: int, request: Request):
+    _acting_user(request)
+    conn = get_conn()
+    _trip_or_404(conn, trip_id)
+    rows = conn.execute(
+        "SELECT category, orig_currency, orig_amount FROM expenses WHERE trip_id=? AND deleted_at IS NULL",
+        (trip_id,)).fetchall()
+    conn.close()
+
+    rates = fx.inr_per_unit()
+    tot_ccy = defaultdict(float)
+    by_cat = defaultdict(lambda: defaultdict(float))
+    for e in rows:
+        tot_ccy[e["orig_currency"]] += e["orig_amount"]
+        by_cat[e["category"]][e["orig_currency"]] += e["orig_amount"]
+
+    totals = [{"currency": c, "total": t, "approx_base": round(t * rates.get(c, 0.0), 2)}
+              for c, t in sorted(tot_ccy.items())]
+    approx_total = round(sum(t["approx_base"] for t in totals), 2)
+
+    categories = []
+    for cat, m in by_cat.items():
+        ab = round(sum(v * rates.get(k, 0.0) for k, v in m.items()), 2)
+        categories.append({"category": cat, "approx_base": ab,
+                           "by_currency": {k: round(v, 4) for k, v in m.items()}})
+    categories.sort(key=lambda x: -x["approx_base"])
+
+    return {
+        "currencies": sorted(tot_ccy.keys()),
+        "rates": {c: rates.get(c) for c in tot_ccy},
+        "totals": totals,
+        "approx_base_total": approx_total,
+        "by_category": categories,
+        "expense_count": len(rows),
+    }

@@ -87,8 +87,13 @@ export const api = {
   updateExpense: (tid, eid, body) => patch(`/trips/${tid}/expenses/${eid}`, body),
   deleteExpense: (tid, eid)       => del(`/trips/${tid}/expenses/${eid}`),
 
-  // Balances
+  // Balances + summary
   balances:    (tid)          => get(`/trips/${tid}/balances`),
+  summary:     (tid)          => get(`/trips/${tid}/summary`),
+
+  // FX (≈base display rates)
+  fxRates:     ()             => get('/fx/rates'),
+  fxRefresh:   ()             => post('/fx/refresh'),
 
   _postForm: postForm,
 }
