@@ -197,6 +197,9 @@ export default function ExpensesView({ trip, members, onChange, refreshKey, rate
                       <User size={10} /> {nameOf(e.paid_by_member_id)}
                     </span>
                     <span className="text-[11px] text-slate-400">{fmtDate(e.spent_at)} · split {e.splits.length}</span>
+                    {e.created_by_name && e.created_by_name !== nameOf(e.paid_by_member_id) && (
+                      <span className="text-[11px] text-slate-400">· added by {e.created_by_name}</span>
+                    )}
                     {e.attachment_count > 0 && (
                       <span className="text-[11px] text-slate-500 inline-flex items-center gap-0.5"><Paperclip size={10} />{e.attachment_count}</span>
                     )}

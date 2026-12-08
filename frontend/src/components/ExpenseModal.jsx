@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Loader2 } from 'lucide-react'
+import { Loader2, User } from 'lucide-react'
 import Modal from './Modal'
 import Attachments from './Attachments'
 import { api } from '../api'
@@ -111,6 +111,12 @@ export default function ExpenseModal({ trip, members, expense, onClose, onSaved 
         </div>
       }>
       {err && <div className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2 mb-4">{err}</div>}
+
+      {editing && expense.created_by_name && (
+        <div className="flex items-center gap-1.5 text-[12px] text-slate-400 mb-3">
+          <User size={13} /> Added by {expense.created_by_name}
+        </div>
+      )}
 
       <label className="block text-xs font-semibold text-slate-500 mb-1">Description</label>
       <input value={desc} onChange={e => setDesc(e.target.value)} placeholder="Dinner at Pho 24" className={inputCls + ' mb-3'} />

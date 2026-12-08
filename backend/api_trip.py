@@ -110,6 +110,17 @@ def _expense_out(conn, e) -> dict:
         (e["id"],)).fetchall()]
     d["attachment_count"] = conn.execute(
         "SELECT COUNT(*) FROM attachments WHERE expense_id=?", (e["id"],)).fetchone()[0]
+    # Who added it: created_by is a user id — prefer their trip-member name, else their user name.
+    name = None
+    if e["created_by"]:
+        r = conn.execute("SELECT display_name FROM trip_members WHERE trip_id=? AND user_id=?",
+                         (e["trip_id"], e["created_by"])).fetchone()
+        if r:
+            name = r["display_name"]
+        else:
+            u = conn.execute("SELECT name FROM users WHERE id=?", (e["created_by"],)).fetchone()
+            name = u["name"] if u else None
+    d["created_by_name"] = name
     return d
 
 
