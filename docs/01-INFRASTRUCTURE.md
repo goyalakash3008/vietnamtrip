@@ -80,6 +80,24 @@ curl -s -o /dev/null -w '%{http_code}\n' -k -H 'Host: vn.goyalakash.com' https:/
 curl -sI https://vn.goyalakash.com
 ```
 
+## Users & sign-in
+
+- **Google sign-in** (primary): reuses the Hisaab "Finance Dashboard" OAuth client.
+- **Username/password** sign-in is enabled (`LOCAL_LOGIN=1` in `vn.env`) for users who
+  shouldn't need Google. Create/manage them on the VM with the CLI:
+
+  ```bash
+  cd /opt/vietnamtrip/app/backend
+  RUN="VN_DATA_DIR=/opt/vietnamtrip/data /opt/vietnamtrip/venv/bin/python manage.py"
+  $RUN add-user <username> <password> "<Display Name>" [member|owner]
+  $RUN set-password <username-or-email> <password>   # reset / add a password to any user
+  $RUN del-user <username-or-email>
+  $RUN list
+  ```
+
+  Password users get a synthetic `<username>@vn.local` email (the column is required)
+  and never use Google. Only admitted emails/usernames can sign in (allow-list).
+
 ## Ports map (shared VM)
 
 | App          | Port | Path             | Proxy block           |
