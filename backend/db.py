@@ -13,6 +13,7 @@ DATA_DIR = Path(os.environ.get("VN_DATA_DIR", Path(__file__).parent)).expanduser
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 DB_PATH = DATA_DIR / "vn.db"
 ATTACH_DIR = DATA_DIR / "attachments"
+DOC_DIR = DATA_DIR / "documents"
 
 
 def get_conn():
@@ -159,7 +160,36 @@ def init_db():
             created_at    TEXT DEFAULT (datetime('now'))
         );
 
+        -- Trip documents: travel papers not tied to an expense (flight tickets, visa,
+        -- passport, hotel vouchers, attraction tickets…). Each document holds >=1 file.
+        CREATE TABLE IF NOT EXISTS documents (
+            id          INTEGER PRIMARY KEY AUTOINCREMENT,
+            trip_id     INTEGER NOT NULL,
+            title       TEXT NOT NULL,
+            doc_type    TEXT DEFAULT 'Other',
+            member_id   INTEGER,                 -- whose document (optional)
+            note        TEXT,
+            created_by  INTEGER,
+            created_at  TEXT DEFAULT (datetime('now')),
+            deleted_at  TEXT,
+            FOREIGN KEY (trip_id) REFERENCES trips(id),
+            FOREIGN KEY (member_id) REFERENCES trip_members(id)
+        );
+        CREATE TABLE IF NOT EXISTS doc_files (
+            id          INTEGER PRIMARY KEY AUTOINCREMENT,
+            doc_id      INTEGER NOT NULL,
+            filename    TEXT NOT NULL,
+            stored_path TEXT NOT NULL,           -- relative to the data dir
+            mime        TEXT,
+            size        INTEGER,
+            uploaded_by INTEGER,
+            created_at  TEXT DEFAULT (datetime('now')),
+            FOREIGN KEY (doc_id) REFERENCES documents(id)
+        );
+
         CREATE INDEX IF NOT EXISTS idx_members_trip   ON trip_members(trip_id);
+        CREATE INDEX IF NOT EXISTS idx_documents_trip ON documents(trip_id);
+        CREATE INDEX IF NOT EXISTS idx_docfiles_doc   ON doc_files(doc_id);
         CREATE INDEX IF NOT EXISTS idx_expenses_trip  ON expenses(trip_id);
         CREATE INDEX IF NOT EXISTS idx_splits_expense ON expense_splits(expense_id);
         CREATE INDEX IF NOT EXISTS idx_settle_trip    ON settlements(trip_id);

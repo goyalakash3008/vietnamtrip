@@ -1,0 +1,124 @@
+import { useEffect, useRef, useState } from 'react'
+import { Plus, Loader2, Trash2, Eye, FileText, FolderOpen, User } from 'lucide-react'
+import { api } from '../api'
+import { docType } from '../docTypes'
+import DocumentModal from '../components/DocumentModal'
+
+const isImg = (f) => (f.mime || '').startsWith('image/') || /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(f.filename || '')
+
+export default function DocumentsView({ trip, members }) {
+  const [docs, setDocs] = useState(null)
+  const [modal, setModal] = useState(false)
+  const [thumbs, setThumbs] = useState({})
+  const urls = useRef([])
+
+  const load = () => api.documents(trip.id).then(setDocs).catch(() => setDocs([]))
+  useEffect(() => { load() }, [trip.id])
+
+  // Build image thumbnails (auth'd blob → object URL).
+  useEffect(() => {
+    let alive = true
+    ;(docs || []).forEach(d => d.files.forEach(f => {
+      if (isImg(f) && !thumbs[f.id]) {
+        api.docFileBlob(f.id).then(b => {
+          if (!alive) return
+          const u = URL.createObjectURL(b); urls.current.push(u)
+          setThumbs(t => ({ ...t, [f.id]: u }))
+        }).catch(() => {})
+      }
+    }))
+    return () => { alive = false }
+  }, [docs])
+  useEffect(() => () => urls.current.forEach(u => URL.revokeObjectURL(u)), [])
+
+  const view = async (f) => {
+    try { const b = await api.docFileBlob(f.id); window.open(URL.createObjectURL(b), '_blank') } catch {}
+  }
+  const delFile = async (f) => { await api.deleteDocFile(f.id); load() }
+  const delDoc = async (d) => { if (confirm(`Delete "${d.title}" and its files?`)) { await api.deleteDocument(d.id); load() } }
+  const onSaved = () => { setModal(false); load() }
+
+  return (
+    <div className="space-y-4">
+      <div className="glass p-4">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <div className="font-bold text-[#15406e]">Documents</div>
+            <div className="text-[12px] text-slate-400">
+              Tickets, visas, passports, vouchers{docs ? ` · ${docs.length}` : ''}
+            </div>
+          </div>
+          <button onClick={() => setModal(true)}
+            className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-semibold text-white bg-[#f15a29] hover:bg-[#d94e1f] shrink-0">
+            <Plus size={16} /> Add document
+          </button>
+        </div>
+      </div>
+
+      {docs === null ? (
+        <div className="p-6 text-center text-slate-400"><Loader2 className="animate-spin inline" /></div>
+      ) : docs.length === 0 ? (
+        <div className="glass p-10 flex flex-col items-center text-center text-slate-400">
+          <FolderOpen size={26} className="text-[#f15a29] mb-3" />
+          <p className="font-semibold text-slate-500">No documents yet</p>
+          <p className="text-sm mt-1 max-w-xs">Add flight tickets, visas, passports, hotel vouchers and attraction tickets here.</p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {docs.map(d => {
+            const t = docType(d.doc_type)
+            return (
+              <div key={d.id} className="glass p-4">
+                <div className="flex items-start gap-3">
+                  <div className="w-10 h-10 rounded-xl flex items-center justify-center text-white shrink-0" style={{ background: t.color }}>
+                    <t.icon size={18} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="font-semibold text-slate-700 text-sm">{d.title}</div>
+                    <div className="flex flex-wrap items-center gap-1 mt-1">
+                      <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded-md" style={{ background: `${t.color}1f`, color: t.color }}>{d.doc_type}</span>
+                      {d.member_name && (
+                        <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 inline-flex items-center gap-1"><User size={10} />{d.member_name}</span>
+                      )}
+                      {d.note && <span className="text-[11px] text-slate-400">{d.note}</span>}
+                    </div>
+                  </div>
+                  <button onClick={() => delDoc(d)} className="text-slate-300 hover:text-red-500 p-1 shrink-0" aria-label="Delete document"><Trash2 size={15} /></button>
+                </div>
+
+                {d.files.length > 0 && (
+                  <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 mt-3">
+                    {d.files.map(f => (
+                      <div key={f.id} className="relative group border border-[var(--border)] rounded-lg overflow-hidden bg-slate-50 aspect-square">
+                        {isImg(f) && thumbs[f.id] ? (
+                          <img src={thumbs[f.id]} alt={f.filename} className="w-full h-full object-cover" />
+                        ) : (
+                          <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 p-1">
+                            <FileText size={22} /><span className="text-[9px] truncate w-full text-center mt-1">{f.filename}</span>
+                          </div>
+                        )}
+                        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-colors flex items-center justify-center gap-1 opacity-0 group-hover:opacity-100">
+                          <button onClick={() => view(f)} className="bg-white/90 rounded-md p-1 text-slate-700" aria-label="View"><Eye size={14} /></button>
+                          <button onClick={() => delFile(f)} className="bg-white/90 rounded-md p-1 text-red-500" aria-label="Delete file"><Trash2 size={14} /></button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      )}
+
+      {/* Mobile floating add button */}
+      <button onClick={() => setModal(true)}
+        className="sm:hidden fixed bottom-5 right-5 z-30 w-14 h-14 rounded-full bg-[#f15a29] hover:bg-[#d94e1f] text-white shadow-lg flex items-center justify-center active:scale-95 transition-transform"
+        aria-label="Add document">
+        <Plus size={26} />
+      </button>
+
+      {modal && <DocumentModal trip={trip} members={members} onClose={() => setModal(false)} onSaved={onSaved} />}
+    </div>
+  )
+}

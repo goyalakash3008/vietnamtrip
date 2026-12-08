@@ -10,11 +10,11 @@ import os
 import uuid
 from collections import defaultdict
 
-from fastapi import APIRouter, HTTPException, Request, UploadFile, File
+from fastapi import APIRouter, HTTPException, Request, UploadFile, File, Form
 from fastapi.responses import FileResponse
 
 import auth as _auth
-from db import get_conn, ATTACH_DIR
+from db import get_conn, ATTACH_DIR, DOC_DIR, DATA_DIR
 import money
 import balances as _balances
 import fx
@@ -26,6 +26,33 @@ ALLOWED_MIME = {
 }
 ALLOWED_EXT = {".pdf", ".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic", ".heif"}
 MAX_ATTACH_BYTES = 10 * 1024 * 1024   # 10 MB / file
+
+DOC_TYPES = ["Flight ticket", "Visa", "Passport", "Hotel voucher",
+             "Attraction ticket", "Transport", "Insurance", "ID", "Other"]
+
+
+async def _store_upload(f: UploadFile, dest_dir: str) -> dict:
+    """Validate (PDF/image, <=10MB) and stream a file to dest_dir. Returns metadata."""
+    ext = os.path.splitext(f.filename or "")[1].lower()
+    mime = (f.content_type or "").lower()
+    if mime not in ALLOWED_MIME and ext not in ALLOWED_EXT:
+        raise HTTPException(400, f"'{f.filename}' is not a PDF or image")
+    os.makedirs(dest_dir, exist_ok=True)
+    stored = uuid.uuid4().hex + (ext if ext in ALLOWED_EXT else "")
+    abs_path = os.path.join(dest_dir, stored)
+    size = 0
+    with open(abs_path, "wb") as w:
+        while True:
+            chunk = await f.read(1024 * 1024)
+            if not chunk:
+                break
+            size += len(chunk)
+            if size > MAX_ATTACH_BYTES:
+                w.close(); os.remove(abs_path)
+                raise HTTPException(400, f"'{f.filename}' is larger than 10 MB")
+            w.write(chunk)
+    return {"filename": f.filename or stored, "abs": abs_path,
+            "mime": mime or "application/octet-stream", "size": size}
 
 router = APIRouter()
 
@@ -550,5 +577,136 @@ def delete_attachment(aid: int, request: Request):
         pass
     conn.execute("DELETE FROM attachments WHERE id=?", (aid,))
     _log(conn, trip_id, user, "delete", "attachment", aid)
+    conn.commit(); conn.close()
+    return {"ok": True}
+
+
+# ── trip documents (travel papers: tickets, visa, passport, vouchers…) ────────────
+@router.get("/trips/{trip_id}/documents")
+def list_documents(trip_id: int, request: Request):
+    _acting_user(request)
+    conn = get_conn()
+    _trip_or_404(conn, trip_id)
+    names = {m["id"]: m["display_name"] for m in _members(conn, trip_id)}
+    docs = conn.execute(
+        "SELECT * FROM documents WHERE trip_id=? AND deleted_at IS NULL ORDER BY id DESC",
+        (trip_id,)).fetchall()
+    out = []
+    for d in docs:
+        dd = dict(d)
+        dd["member_name"] = names.get(d["member_id"])
+        dd["files"] = [dict(r) for r in conn.execute(
+            "SELECT id, filename, mime, size FROM doc_files WHERE doc_id=? ORDER BY id", (d["id"],)).fetchall()]
+        out.append(dd)
+    conn.close()
+    return out
+
+
+@router.post("/trips/{trip_id}/documents")
+async def create_document(trip_id: int, request: Request,
+                          title: str = Form(...), doc_type: str = Form("Other"),
+                          member_id: str = Form(None), note: str = Form(None),
+                          files: list[UploadFile] = File(default=[])):
+    user = _acting_user(request)
+    conn = get_conn()
+    _trip_or_404(conn, trip_id); _require_member(conn, trip_id, user)
+    title = (title or "").strip()
+    if not title:
+        conn.close(); raise HTTPException(400, "A title is required")
+    mid = int(member_id) if (member_id and str(member_id).isdigit()) else None
+    cur = conn.execute(
+        "INSERT INTO documents (trip_id, title, doc_type, member_id, note, created_by, created_at) VALUES (?,?,?,?,?,?,?)",
+        (trip_id, title, doc_type, mid, (note or "").strip() or None, user["id"], _now()))
+    did = cur.lastrowid
+    dest = os.path.join(DOC_DIR, str(trip_id), str(did))
+    try:
+        for f in files:
+            if not f.filename:
+                continue
+            meta = await _store_upload(f, dest)
+            conn.execute(
+                "INSERT INTO doc_files (doc_id, filename, stored_path, mime, size, uploaded_by) VALUES (?,?,?,?,?,?)",
+                (did, meta["filename"], os.path.relpath(meta["abs"], DATA_DIR), meta["mime"], meta["size"], user["id"]))
+    except Exception:
+        conn.rollback(); conn.close(); raise   # release the write lock on a rejected file
+    _log(conn, trip_id, user, "create", "document", did, {"title": title, "type": doc_type})
+    conn.commit(); conn.close()
+    return {"id": did}
+
+
+@router.post("/trips/{trip_id}/documents/{did}/files")
+async def add_document_files(trip_id: int, did: int, request: Request, files: list[UploadFile] = File(...)):
+    user = _acting_user(request)
+    conn = get_conn()
+    _trip_or_404(conn, trip_id); _require_member(conn, trip_id, user)
+    if not conn.execute("SELECT 1 FROM documents WHERE id=? AND trip_id=? AND deleted_at IS NULL", (did, trip_id)).fetchone():
+        conn.close(); raise HTTPException(404, "Document not found")
+    dest = os.path.join(DOC_DIR, str(trip_id), str(did))
+    try:
+        for f in files:
+            meta = await _store_upload(f, dest)
+            conn.execute(
+                "INSERT INTO doc_files (doc_id, filename, stored_path, mime, size, uploaded_by) VALUES (?,?,?,?,?,?)",
+                (did, meta["filename"], os.path.relpath(meta["abs"], DATA_DIR), meta["mime"], meta["size"], user["id"]))
+    except Exception:
+        conn.rollback(); conn.close(); raise
+    conn.commit(); conn.close()
+    return {"ok": True}
+
+
+@router.get("/document-files/{fid}")
+def serve_document_file(fid: int, request: Request):
+    _acting_user(request)
+    conn = get_conn()
+    r = conn.execute("SELECT * FROM doc_files WHERE id=?", (fid,)).fetchone()
+    conn.close()
+    if not r:
+        raise HTTPException(404, "File not found")
+    abs_path = os.path.join(DATA_DIR, r["stored_path"])
+    if not os.path.isfile(abs_path):
+        raise HTTPException(404, "File missing on disk")
+    return FileResponse(abs_path, media_type=r["mime"] or "application/octet-stream",
+                        filename=r["filename"], content_disposition_type="inline")
+
+
+@router.delete("/documents/{did}")
+def delete_document(did: int, request: Request):
+    user = _acting_user(request)
+    conn = get_conn()
+    d = conn.execute("SELECT * FROM documents WHERE id=?", (did,)).fetchone()
+    if not d:
+        conn.close(); raise HTTPException(404, "Document not found")
+    _require_member(conn, d["trip_id"], user)
+    for fr in conn.execute("SELECT stored_path FROM doc_files WHERE doc_id=?", (did,)).fetchall():
+        p = os.path.join(DATA_DIR, fr["stored_path"])
+        try:
+            if os.path.isfile(p):
+                os.remove(p)
+        except OSError:
+            pass
+    conn.execute("DELETE FROM doc_files WHERE doc_id=?", (did,))
+    conn.execute("UPDATE documents SET deleted_at=? WHERE id=?", (_now(), did))
+    _log(conn, d["trip_id"], user, "delete", "document", did)
+    conn.commit(); conn.close()
+    return {"ok": True}
+
+
+@router.delete("/document-files/{fid}")
+def delete_document_file(fid: int, request: Request):
+    user = _acting_user(request)
+    conn = get_conn()
+    r = conn.execute("SELECT * FROM doc_files WHERE id=?", (fid,)).fetchone()
+    if not r:
+        conn.close(); raise HTTPException(404, "File not found")
+    doc = conn.execute("SELECT trip_id FROM documents WHERE id=?", (r["doc_id"],)).fetchone()
+    if doc:
+        _require_member(conn, doc["trip_id"], user)
+    p = os.path.join(DATA_DIR, r["stored_path"])
+    try:
+        if os.path.isfile(p):
+            os.remove(p)
+    except OSError:
+        pass
+    conn.execute("DELETE FROM doc_files WHERE id=?", (fid,))
     conn.commit(); conn.close()
     return {"ok": True}

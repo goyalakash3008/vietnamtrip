@@ -109,6 +109,14 @@ export const api = {
   attachmentBlob:    (aid)            => getBlob(`/attachments/${aid}`),
   deleteAttachment:  (aid)            => del(`/attachments/${aid}`),
 
+  // Trip documents (tickets, visa, passport, vouchers…)
+  documents:       (tid)        => get(`/trips/${tid}/documents`),
+  addDocument:     (tid, fd)    => postForm(`/trips/${tid}/documents`, fd),
+  addDocFiles:     (tid, did, fd) => postForm(`/trips/${tid}/documents/${did}/files`, fd),
+  docFileBlob:     (fid)        => getBlob(`/document-files/${fid}`),
+  deleteDocument:  (did)        => del(`/documents/${did}`),
+  deleteDocFile:   (fid)        => del(`/document-files/${fid}`),
+
   // FX (≈base display rates)
   fxRates:     ()             => get('/fx/rates'),
   fxRefresh:   ()             => post('/fx/refresh'),
