@@ -6,7 +6,7 @@ import ExpenseModal from '../components/ExpenseModal'
 import FilterBar from '../components/FilterBar'
 
 const CAT_COLOR = {
-  Food: '#f6b93b', Stay: '#15406e', Transport: '#f15a29',
+  Food: '#f6b93b', Stay: '#15406e', Flights: '#0891b2', Transport: '#f15a29',
   Activities: '#8b5cf6', Shopping: '#ec4899', Other: '#64748b', General: '#64748b',
 }
 const catColor = (c) => CAT_COLOR[c] || '#64748b'
@@ -88,15 +88,15 @@ export default function ExpensesView({ trip, members, onChange, refreshKey, rate
       <FilterBar members={members} categories={categories} value={filters} onChange={setFilters} />
       {!canAdd && <p className="text-[12px] text-slate-400 text-center">Add people on the People tab first.</p>}
 
-      {/* Per-person KPI cards — compact grid */}
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
-        <div className="glass p-3 border-l-4" style={{ borderLeftColor: '#0d2b52' }}>
+      {/* Per-person KPI cards — single row, horizontal scroll */}
+      <div className="flex gap-2.5 overflow-x-auto no-scrollbar pb-1 -mx-1 px-1">
+        <div className="glass p-3 border-l-4 min-w-[158px] shrink-0" style={{ borderLeftColor: '#0d2b52' }}>
           <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 truncate">Total spend</div>
           <div className="text-lg font-extrabold text-[#15406e] tnum mt-0.5 truncate">{inr(total)}</div>
           <div className="text-[11px] text-slate-400 truncate">{(rows || []).length} expense{(rows || []).length === 1 ? '' : 's'}</div>
         </div>
         {persons.map((p, i) => (
-          <div key={p.id} className="glass p-3 border-l-4" style={{ borderLeftColor: PERSON_COLORS[i % PERSON_COLORS.length] }}>
+          <div key={p.id} className="glass p-3 border-l-4 min-w-[158px] shrink-0" style={{ borderLeftColor: PERSON_COLORS[i % PERSON_COLORS.length] }}>
             <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 truncate">{p.name}</div>
             <div className="text-lg font-extrabold text-[#15406e] tnum mt-0.5 truncate">{inr(p.paid)}</div>
             <div className="text-[11px] text-slate-400 truncate">paid · share {inr(p.share)}</div>

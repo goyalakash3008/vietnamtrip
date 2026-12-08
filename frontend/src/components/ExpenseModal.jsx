@@ -6,7 +6,7 @@ import { api } from '../api'
 import { CCY_LIST, fmt, sym } from '../format'
 
 const DEC = { INR: 2, USD: 2, VND: 0 }
-const CATEGORIES = ['Food', 'Stay', 'Transport', 'Activities', 'Shopping', 'Other']
+const CATEGORIES = ['Food', 'Stay', 'Flights', 'Transport', 'Activities', 'Shopping', 'Other']
 const METHODS = [
   { key: 'equal',  label: 'Equally' },
   { key: 'pct',    label: 'By %' },

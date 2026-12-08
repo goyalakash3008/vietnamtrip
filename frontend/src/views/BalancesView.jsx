@@ -19,13 +19,13 @@ export default function BalancesView({ trip, refreshKey }) {
 
   return (
     <div className="space-y-4">
-      {/* Per-person net — compact grid, like the Expenses KPIs */}
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
+      {/* Per-person net — single row, horizontal scroll (like the Expenses KPIs) */}
+      <div className="flex gap-2.5 overflow-x-auto no-scrollbar pb-1 -mx-1 px-1">
         {ranked.map((m, i) => {
           const net = m.approx_base
           const entries = Object.entries(m.balances)
           return (
-            <div key={m.member_id} className="glass p-3 border-l-4" style={{ borderLeftColor: PERSON_COLORS[i % PERSON_COLORS.length] }}>
+            <div key={m.member_id} className="glass p-3 border-l-4 min-w-[158px] shrink-0" style={{ borderLeftColor: PERSON_COLORS[i % PERSON_COLORS.length] }}>
               <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 truncate">{m.display_name}</div>
               <div className={`text-base font-extrabold tnum mt-0.5 truncate ${net > 0.5 ? 'text-emerald-600' : net < -0.5 ? 'text-red-500' : 'text-slate-500'}`}>
                 {net > 0.5 ? `is owed ${inr(net)}` : net < -0.5 ? `owes ${inr(net)}` : 'settled'}
