@@ -97,7 +97,13 @@ activity_log   trip_id, actor, action, entity, entity_id, detail   (trust / disp
    ≈INR on every expense card, and a trip summary card (total spent ≈INR, per-currency
    chips, category donut via recharts). Endpoints: `/api/fx/rates`, `/api/fx/refresh`,
    `/api/trips/{id}/summary`. Verified desktop + mobile; prod build compiles.
-4. **Attachments** — upload, validation, thumbnails, authed serving.
+4. **Attachments** — ✅ **DONE.** Multiple PDF/image files per expense: server-side
+   mime + extension validation, 10 MB/file cap, stored under
+   `VN_DATA_DIR/attachments/<trip>/<expense>/` with uuid names, served via an
+   authenticated blob endpoint (never a public URL). UI: an Attachments grid in the
+   expense modal (image thumbnails, view, delete; files can be queued on a new
+   expense and upload after it's created). Endpoints: list/upload/serve/delete under
+   `/api/.../attachments` and `/api/attachments/{id}`. Verified end-to-end + in-browser.
 5. **Settlements** — ✅ **DONE.** Record payments (from→to, amount, currency, date,
    note), with **convert & settle** (pay in one currency to clear a debt in another
    at a rate you enter; defaulted from live FX). Settle view: suggested transfers

@@ -45,6 +45,13 @@ const put   = (path, body) => send('PUT', path, body)
 const patch = (path, body) => send('PATCH', path, body)
 const del   = (path)       => send('DELETE', path)
 
+async function getBlob(path) {
+  const res = await fetch(BASE + path, { headers: authHeaders() })   // token in header, never the URL
+  if (res.status === 401) { onUnauthorized(); throw new Error('Not authenticated') }
+  if (!res.ok) throw new Error(`API error ${res.status}`)
+  return res.blob()
+}
+
 // Multipart upload — let the browser set the boundary (no Content-Type header).
 async function postForm(path, formData) {
   const res = await fetch(BASE + path, { method: 'POST', headers: authHeaders(), body: formData })
@@ -95,6 +102,12 @@ export const api = {
   settlements:   (tid)            => get(`/trips/${tid}/settlements`),
   addSettlement: (tid, body)      => post(`/trips/${tid}/settlements`, body),
   deleteSettlement: (tid, sid)    => del(`/trips/${tid}/settlements/${sid}`),
+
+  // Attachments (PDF / images on an expense)
+  attachments:       (tid, eid)       => get(`/trips/${tid}/expenses/${eid}/attachments`),
+  uploadAttachments: (tid, eid, fd)   => postForm(`/trips/${tid}/expenses/${eid}/attachments`, fd),
+  attachmentBlob:    (aid)            => getBlob(`/attachments/${aid}`),
+  deleteAttachment:  (aid)            => del(`/attachments/${aid}`),
 
   // FX (≈base display rates)
   fxRates:     ()             => get('/fx/rates'),

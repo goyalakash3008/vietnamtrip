@@ -6,15 +6,26 @@ so we act as the seeded owner. Per-trip membership is checked for writes.
 """
 import datetime
 import json
+import os
+import uuid
 from collections import defaultdict
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, UploadFile, File
+from fastapi.responses import FileResponse
 
 import auth as _auth
-from db import get_conn
+from db import get_conn, ATTACH_DIR
 import money
 import balances as _balances
 import fx
+
+# Attachments: PDFs + images only, capped per file.
+ALLOWED_MIME = {
+    "application/pdf", "image/jpeg", "image/png", "image/webp",
+    "image/gif", "image/heic", "image/heif",
+}
+ALLOWED_EXT = {".pdf", ".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic", ".heif"}
+MAX_ATTACH_BYTES = 10 * 1024 * 1024   # 10 MB / file
 
 router = APIRouter()
 
@@ -448,3 +459,96 @@ def trip_summary(trip_id: int, request: Request):
         "by_category": categories,
         "expense_count": len(rows),
     }
+
+
+# ── attachments (PDF / images on an expense) ──────────────────────────────────────
+def _expense_trip(conn, eid):
+    r = conn.execute("SELECT trip_id FROM expenses WHERE id=? AND deleted_at IS NULL", (eid,)).fetchone()
+    return r["trip_id"] if r else None
+
+
+@router.get("/trips/{trip_id}/expenses/{eid}/attachments")
+def list_attachments(trip_id: int, eid: int, request: Request):
+    _acting_user(request)
+    conn = get_conn()
+    rows = conn.execute(
+        "SELECT id, filename, mime, size, created_at FROM attachments WHERE expense_id=? ORDER BY id",
+        (eid,)).fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+
+@router.post("/trips/{trip_id}/expenses/{eid}/attachments")
+async def upload_attachments(trip_id: int, eid: int, request: Request, files: list[UploadFile] = File(...)):
+    user = _acting_user(request)
+    conn = get_conn()
+    _trip_or_404(conn, trip_id); _require_member(conn, trip_id, user)
+    if _expense_trip(conn, eid) != trip_id:
+        conn.close(); raise HTTPException(404, "Expense not found")
+
+    dest_dir = os.path.join(ATTACH_DIR, str(trip_id), str(eid))
+    os.makedirs(dest_dir, exist_ok=True)
+    out = []
+    for f in files:
+        ext = os.path.splitext(f.filename or "")[1].lower()
+        mime = (f.content_type or "").lower()
+        if mime not in ALLOWED_MIME and ext not in ALLOWED_EXT:
+            conn.close(); raise HTTPException(400, f"'{f.filename}' is not a PDF or image")
+        stored_name = uuid.uuid4().hex + (ext if ext in ALLOWED_EXT else "")
+        abs_path = os.path.join(dest_dir, stored_name)
+        size = 0
+        with open(abs_path, "wb") as w:
+            while True:
+                chunk = await f.read(1024 * 1024)
+                if not chunk:
+                    break
+                size += len(chunk)
+                if size > MAX_ATTACH_BYTES:
+                    w.close(); os.remove(abs_path); conn.close()
+                    raise HTTPException(400, f"'{f.filename}' is larger than 10 MB")
+                w.write(chunk)
+        rel = os.path.relpath(abs_path, ATTACH_DIR)
+        cur = conn.execute(
+            "INSERT INTO attachments (expense_id, filename, stored_path, mime, size, uploaded_by) VALUES (?,?,?,?,?,?)",
+            (eid, f.filename or stored_name, rel, mime or "application/octet-stream", size, user["id"]))
+        out.append({"id": cur.lastrowid, "filename": f.filename, "mime": mime, "size": size})
+    _log(conn, trip_id, user, "create", "attachment", eid, {"count": len(out)})
+    conn.commit(); conn.close()
+    return out
+
+
+@router.get("/attachments/{aid}")
+def serve_attachment(aid: int, request: Request):
+    _acting_user(request)
+    conn = get_conn()
+    r = conn.execute("SELECT * FROM attachments WHERE id=?", (aid,)).fetchone()
+    conn.close()
+    if not r:
+        raise HTTPException(404, "Attachment not found")
+    abs_path = os.path.join(ATTACH_DIR, r["stored_path"])
+    if not os.path.isfile(abs_path):
+        raise HTTPException(404, "File missing on disk")
+    return FileResponse(abs_path, media_type=r["mime"] or "application/octet-stream",
+                        filename=r["filename"], content_disposition_type="inline")
+
+
+@router.delete("/attachments/{aid}")
+def delete_attachment(aid: int, request: Request):
+    user = _acting_user(request)
+    conn = get_conn()
+    r = conn.execute("SELECT * FROM attachments WHERE id=?", (aid,)).fetchone()
+    if not r:
+        conn.close(); raise HTTPException(404, "Attachment not found")
+    trip_id = _expense_trip(conn, r["expense_id"])
+    if trip_id:
+        _require_member(conn, trip_id, user)
+    abs_path = os.path.join(ATTACH_DIR, r["stored_path"])
+    try:
+        if os.path.isfile(abs_path):
+            os.remove(abs_path)
+    except OSError:
+        pass
+    conn.execute("DELETE FROM attachments WHERE id=?", (aid,))
+    _log(conn, trip_id, user, "delete", "attachment", aid)
+    conn.commit(); conn.close()
+    return {"ok": True}

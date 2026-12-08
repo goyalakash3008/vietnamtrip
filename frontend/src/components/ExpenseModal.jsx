@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import Modal from './Modal'
+import Attachments from './Attachments'
 import { api } from '../api'
 import { CCY_LIST, fmt, sym } from '../format'
 
@@ -57,6 +58,7 @@ export default function ExpenseModal({ trip, members, expense, onClose, onSaved 
   })
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  const [queuedFiles, setQueuedFiles] = useState([])
 
   const nameOf = (id) => members.find(m => m.id === id)?.display_name || '?'
   const toggle = (id) => setIds(p => p.includes(id) ? p.filter(x => x !== id) : [...p, id])
@@ -83,8 +85,14 @@ export default function ExpenseModal({ trip, members, expense, onClose, onSaved 
       splits: ids.map(id => ({ member_id: id, share_value: method === 'equal' ? undefined : (Number(vals[id]) || 0) })),
     }
     try {
-      if (editing) await api.updateExpense(trip.id, expense.id, payload)
-      else await api.addExpense(trip.id, payload)
+      const res = editing
+        ? await api.updateExpense(trip.id, expense.id, payload)
+        : await api.addExpense(trip.id, payload)
+      // New expense: upload any files queued in the Attachments picker now that we have an id.
+      if (!editing && queuedFiles.length && res?.id) {
+        const fd = new FormData(); queuedFiles.forEach(f => fd.append('files', f))
+        try { await api.uploadAttachments(trip.id, res.id, fd) } catch { /* expense saved; ignore upload hiccup */ }
+      }
       onSaved?.()
     } catch (e) { setErr(e.message); setBusy(false) }
   }
@@ -182,6 +190,10 @@ export default function ExpenseModal({ trip, members, expense, onClose, onSaved 
             : `${ids.length} ${ids.length === 1 ? 'person' : 'people'}`}
         </span>
         <span className="tnum">{fmt(previewSum, ccy)} of {fmt(amt, ccy)}</span>
+      </div>
+
+      <div className="mt-4 pt-4 border-t border-[var(--border)]">
+        <Attachments trip={trip} expenseId={editing ? expense.id : null} onFilesQueued={setQueuedFiles} />
       </div>
     </Modal>
   )
