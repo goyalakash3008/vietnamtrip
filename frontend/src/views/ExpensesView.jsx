@@ -186,10 +186,6 @@ export default function ExpensesView({ trip, members, onChange, refreshKey, rate
             {filtered.map(e => (
               <div key={e.id} onClick={() => setModal(e)}
                 className="border border-[var(--border)] rounded-xl px-3 py-2.5 flex items-center gap-3 cursor-pointer hover:bg-slate-50 transition-colors">
-                <div className="w-9 h-9 rounded-lg flex items-center justify-center text-white shrink-0"
-                  style={{ background: catColor(e.category) }}>
-                  <Receipt size={16} />
-                </div>
                 <div className="min-w-0 flex-1">
                   <div className="font-semibold text-slate-700 text-sm truncate">{e.description || e.category}</div>
                   <div className="flex flex-wrap items-center gap-1 mt-1">
