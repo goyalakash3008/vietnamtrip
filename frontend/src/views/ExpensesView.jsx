@@ -17,6 +17,7 @@ export default function ExpensesView({ trip, members, onChange, refreshKey, rate
   const [rows, setRows] = useState(null)
   const [bal, setBal] = useState(null)
   const [modal, setModal] = useState(null)
+  const [view, setView] = useState('txns')   // 'txns' | 'category' | 'spender'
   const [filters, setFilters] = useState({ spender: 'all', category: 'all', q: '' })
   const nameOf = (id) => members.find(m => m.id === id)?.display_name || '—'
   const toINR = (amt, ccy) => (rates?.[ccy] != null ? amt * rates[ccy] : 0)
@@ -59,6 +60,21 @@ export default function ExpensesView({ trip, members, onChange, refreshKey, rate
   }, [rows, filters, members])
 
   const filteredTotal = filtered.reduce((s, e) => s + toINR(e.orig_amount, e.orig_currency), 0)
+
+  // Grouped totals for the By-category / By-spender views (respect active filters).
+  const groups = useMemo(() => {
+    if (view === 'txns') return []
+    const map = {}
+    filtered.forEach(e => {
+      const key = view === 'category' ? e.category : nameOf(e.paid_by_member_id)
+      const m = map[key] || (map[key] = { key, total: 0, count: 0, byCcy: {} })
+      m.total += toINR(e.orig_amount, e.orig_currency)
+      m.count += 1
+      m.byCcy[e.orig_currency] = (m.byCcy[e.orig_currency] || 0) + e.orig_amount
+    })
+    return Object.values(map).sort((a, b) => b.total - a.total)
+  }, [filtered, view, rates, members])
+
   const del = async (e, ev) => {
     ev.stopPropagation()
     if (!confirm('Delete this expense?')) return
@@ -118,7 +134,49 @@ export default function ExpensesView({ trip, members, onChange, refreshKey, rate
           </div>
         </div>
 
-        {rows === null ? (
+        {/* View toggle */}
+        <div className="flex rounded-lg bg-slate-100 p-0.5 mb-3 w-fit">
+          {[['txns', 'Transactions'], ['category', 'By category'], ['spender', 'By spender']].map(([k, l]) => (
+            <button key={k} onClick={() => setView(k)}
+              className={`px-3 py-1.5 rounded-md text-[12px] font-semibold whitespace-nowrap transition-all
+                ${view === k ? 'bg-white shadow-sm text-[#f15a29]' : 'text-slate-500 hover:text-slate-700'}`}>
+              {l}
+            </button>
+          ))}
+        </div>
+
+        {view !== 'txns' ? (
+          groups.length === 0 ? (
+            <div className="p-8 text-center text-slate-400 text-sm">Nothing to group yet.</div>
+          ) : (
+            <div className="space-y-2">
+              {groups.map((g, i) => {
+                const color = view === 'category' ? catColor(g.key) : PERSON_COLORS[i % PERSON_COLORS.length]
+                const pct = filteredTotal > 0 ? Math.round((g.total / filteredTotal) * 100) : 0
+                return (
+                  <div key={g.key} className="border border-[var(--border)] rounded-xl px-3 py-2.5">
+                    <div className="flex items-center gap-3">
+                      <span className="w-3 h-3 rounded-full shrink-0" style={{ background: color }} />
+                      <div className="flex-1 min-w-0">
+                        <div className="font-semibold text-slate-700 text-sm truncate">{g.key}</div>
+                        <div className="text-[11px] text-slate-400">{g.count} expense{g.count === 1 ? '' : 's'} · {pct}%</div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <div className="font-bold text-slate-800 tnum">{inr(g.total)}</div>
+                        <div className="text-[11px] text-slate-400">
+                          {Object.entries(g.byCcy).map(([c, v]) => fmt(v, c)).join(' · ')}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="mt-2 h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                      <div className="h-full rounded-full" style={{ width: `${pct}%`, background: color }} />
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )
+        ) : rows === null ? (
           <div className="p-6 text-center text-slate-400"><Loader2 className="animate-spin inline" /></div>
         ) : filtered.length === 0 ? (
           <div className="p-8 flex flex-col items-center text-center text-slate-400">
