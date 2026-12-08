@@ -10,6 +10,7 @@ import RatesStrip from './components/RatesStrip'
 import ExpensesView from './views/ExpensesView'
 import BalancesView from './views/BalancesView'
 import PeopleView from './views/PeopleView'
+import SettleView from './views/SettleView'
 
 function adoptFragmentToken() {
   if (window.location.hash.startsWith('#token=')) {
@@ -136,7 +137,7 @@ export default function App() {
                 {currentTrip && tab === 'expenses' && <ExpensesView trip={currentTrip} members={members} onChange={bump} refreshKey={refreshKey} rates={rates} />}
                 {currentTrip && tab === 'balances' && <BalancesView trip={currentTrip} refreshKey={refreshKey} />}
                 {currentTrip && tab === 'people'   && <PeopleView trip={currentTrip} key={refreshKey} />}
-                {tab === 'settle' && <SettlePlaceholder />}
+                {currentTrip && tab === 'settle'   && <SettleView trip={currentTrip} members={members} rates={rates} refreshKey={refreshKey} onChange={bump} />}
               </section>
             </>
           )}
@@ -230,12 +231,3 @@ function EmptyTrips({ onNew }) {
   )
 }
 
-function SettlePlaceholder() {
-  return (
-    <div className="glass p-10 flex flex-col items-center text-center text-slate-400">
-      <HandCoins size={26} className="text-[#0ea5a3] mb-3" />
-      <p className="font-semibold text-slate-500">Settle up coming soon</p>
-      <p className="text-sm mt-1 max-w-xs">Recording payments (incl. convert &amp; settle) lands in a later phase. For now, Balances shows who owes whom.</p>
-    </div>
-  )
-}

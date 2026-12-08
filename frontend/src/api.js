@@ -91,6 +91,11 @@ export const api = {
   balances:    (tid)          => get(`/trips/${tid}/balances`),
   summary:     (tid)          => get(`/trips/${tid}/summary`),
 
+  // Settlements
+  settlements:   (tid)            => get(`/trips/${tid}/settlements`),
+  addSettlement: (tid, body)      => post(`/trips/${tid}/settlements`, body),
+  deleteSettlement: (tid, sid)    => del(`/trips/${tid}/settlements/${sid}`),
+
   // FX (≈base display rates)
   fxRates:     ()             => get('/fx/rates'),
   fxRefresh:   ()             => post('/fx/refresh'),

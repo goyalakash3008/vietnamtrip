@@ -61,10 +61,18 @@ def compute_balances(trip_id: int) -> dict:
             net[ccy][s["member_id"]] -= to_minor(s["computed_amount"], ccy)
 
     # Settlements: from_member pays to_member → from's debt shrinks (+), to's credit shrinks (-).
+    # Convert & settle: the money moves in `currency`, but it CLEARS a debt in
+    # `convert_to_currency` (amount × convert_rate of it). The paid currency itself
+    # creates no new debt — it's an agreed cross-currency closeout.
     for s in settlements:
-        ccy = s["currency"]
-        net[ccy][s["from_member_id"]] += to_minor(s["amount"], ccy)
-        net[ccy][s["to_member_id"]]   -= to_minor(s["amount"], ccy)
+        if s["convert_to_currency"] and s["convert_rate"]:
+            ccy = s["convert_to_currency"]
+            cleared = s["amount"] * s["convert_rate"]
+        else:
+            ccy = s["currency"]
+            cleared = s["amount"]
+        net[ccy][s["from_member_id"]] += to_minor(cleared, ccy)
+        net[ccy][s["to_member_id"]]   -= to_minor(cleared, ccy)
 
     rates = fx.inr_per_unit()
     currencies = sorted(net.keys())

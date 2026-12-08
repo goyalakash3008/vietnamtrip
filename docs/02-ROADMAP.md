@@ -98,8 +98,17 @@ activity_log   trip_id, actor, action, entity, entity_id, detail   (trust / disp
    chips, category donut via recharts). Endpoints: `/api/fx/rates`, `/api/fx/refresh`,
    `/api/trips/{id}/summary`. Verified desktop + mobile; prod build compiles.
 4. **Attachments** — upload, validation, thumbnails, authed serving.
-5. **Settlements + polish** — record settlements incl. convert & settle, activity
-   log, category/person summaries (recharts), **PDF trip summary**, PWA.
+5. **Settlements** — ✅ **DONE.** Record payments (from→to, amount, currency, date,
+   note), with **convert & settle** (pay in one currency to clear a debt in another
+   at a rate you enter; defaulted from live FX). Settle view: suggested transfers
+   (from balances, one-tap prefill) + payment history with delete. Balance engine
+   nets settlements per currency (and clears the converted-to currency on convert &
+   settle). Endpoints: GET/POST/DELETE `/api/trips/{id}/settlements`. Verified
+   end-to-end (same-currency + convert & settle + guardrails) and in-browser.
+   _Minor polish left: settling a non-INR debt via its "Settle" button prefills the
+   foreign amount; paying in INR then needs a manual amount change._
+
+6. **(was 5) polish** — activity log (done), **PDF trip summary**, PWA.
 6. **Deploy** — systemd unit, OAuth redirect URI, Search Console, go live.
 
 ## Deferred (v2)

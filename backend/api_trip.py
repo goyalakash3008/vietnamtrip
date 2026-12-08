@@ -321,6 +321,86 @@ def delete_expense(trip_id: int, eid: int, request: Request):
     return {"ok": True}
 
 
+# ── settlements ────────────────────────────────────────────────────────────────────
+@router.get("/trips/{trip_id}/settlements")
+def list_settlements(trip_id: int, request: Request):
+    _acting_user(request)
+    conn = get_conn()
+    _trip_or_404(conn, trip_id)
+    names = {m["id"]: m["display_name"] for m in _members(conn, trip_id)}
+    rows = conn.execute(
+        "SELECT * FROM settlements WHERE trip_id=? AND deleted_at IS NULL ORDER BY settled_at DESC, id DESC",
+        (trip_id,)).fetchall()
+    conn.close()
+    out = []
+    for r in rows:
+        d = dict(r)
+        d["from_name"] = names.get(r["from_member_id"])
+        d["to_name"] = names.get(r["to_member_id"])
+        out.append(d)
+    return out
+
+
+@router.post("/trips/{trip_id}/settlements")
+def add_settlement(trip_id: int, body: dict, request: Request):
+    user = _acting_user(request)
+    conn = get_conn()
+    _trip_or_404(conn, trip_id); _require_member(conn, trip_id, user)
+    try:
+        amount = float(body.get("amount"))
+    except (TypeError, ValueError):
+        conn.close(); raise HTTPException(400, "A valid amount is required")
+    if amount <= 0:
+        conn.close(); raise HTTPException(400, "Amount must be greater than zero")
+    frm, to = body.get("from_member_id"), body.get("to_member_id")
+    if not frm or not to or frm == to:
+        conn.close(); raise HTTPException(400, "Pick two different people")
+    ccy = body.get("currency") or "INR"
+    if ccy not in money.CURRENCIES:
+        conn.close(); raise HTTPException(400, f"Unsupported currency '{ccy}'")
+    conv_ccy = body.get("convert_to_currency") or None
+    conv_rate = body.get("convert_rate")
+    if conv_ccy:
+        if conv_ccy not in money.CURRENCIES:
+            conn.close(); raise HTTPException(400, f"Unsupported currency '{conv_ccy}'")
+        try:
+            conv_rate = float(conv_rate)
+            if conv_rate <= 0:
+                raise ValueError
+        except (TypeError, ValueError):
+            conn.close(); raise HTTPException(400, "Enter the conversion rate for convert & settle")
+    else:
+        conv_rate = None
+    cur = conn.execute(
+        """INSERT INTO settlements
+           (trip_id, from_member_id, to_member_id, amount, currency, settled_at, note,
+            convert_to_currency, convert_rate, created_by, created_at)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+        (trip_id, int(frm), int(to), amount, ccy,
+         body.get("settled_at") or datetime.date.today().isoformat(),
+         (body.get("note") or "").strip() or None, conv_ccy, conv_rate, user["id"], _now()))
+    sid = cur.lastrowid
+    _log(conn, trip_id, user, "settle", "settlement", sid,
+         {"from": frm, "to": to, "amount": amount, "currency": ccy, "convert_to": conv_ccy})
+    conn.commit(); conn.close()
+    return {"id": sid}
+
+
+@router.delete("/trips/{trip_id}/settlements/{sid}")
+def delete_settlement(trip_id: int, sid: int, request: Request):
+    user = _acting_user(request)
+    conn = get_conn()
+    _trip_or_404(conn, trip_id); _require_member(conn, trip_id, user)
+    r = conn.execute("SELECT 1 FROM settlements WHERE id=? AND trip_id=? AND deleted_at IS NULL",
+                     (sid, trip_id)).fetchone()
+    if not r:
+        conn.close(); raise HTTPException(404, "Settlement not found")
+    conn.execute("UPDATE settlements SET deleted_at=? WHERE id=?", (_now(), sid))
+    _log(conn, trip_id, user, "delete", "settlement", sid)
+    conn.commit(); conn.close()
+    return {"ok": True}
+
+
 # ── balances ─────────────────────────────────────────────────────────────────────
 @router.get("/trips/{trip_id}/balances")
 def trip_balances(trip_id: int, request: Request):
