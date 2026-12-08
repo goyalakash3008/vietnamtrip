@@ -15,6 +15,14 @@ dist/
 .env.*
 !.env.example
 
+# Local data (DB + attachments live in VN_DATA_DIR / backend dir in dev)
+*.db
+*.db-wal
+*.db-shm
+backend/data/
+data/
+attachments/
+
 # OS / editors
 .DS_Store
 *.swp

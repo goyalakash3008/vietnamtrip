@@ -1,2 +1,8 @@
 fastapi==0.115.6
 uvicorn[standard]==0.32.1
+python-multipart==0.0.12     # multipart/form-data uploads (expense attachments)
+authlib==1.3.2               # Google OAuth (OpenID Connect)
+httpx==0.27.2                # authlib's HTTP client
+python-jose[cryptography]==3.3.0   # JWT sign/verify
+itsdangerous==2.2.0          # Starlette SessionMiddleware (OAuth state)
+python-dateutil==2.9.0

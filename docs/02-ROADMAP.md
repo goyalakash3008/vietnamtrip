@@ -77,8 +77,13 @@ activity_log   trip_id, actor, action, entity, entity_id, detail   (trust / disp
 
 ## Phases
 
-1. **Foundation** — upgrade scaffold to Hisaab stack, DB + SQLAlchemy models,
-   Google sign-in + JWT, responsive app shell (bottom-nav / sidebar).
+1. **Foundation** — ✅ **DONE.** Scaffold on the Hisaab stack (React 19 + Vite +
+   Tailwind v4 + lucide + recharts, JSX). Backend: FastAPI + **raw sqlite3** (mirrors
+   Hisaab, no ORM — `db.py`), full schema for all 9 tables, Google sign-in + JWT +
+   email allow-list (`auth.py`, ported from Hisaab), auth gate in `main.py`.
+   Frontend: responsive app shell (desktop sidebar / mobile bottom-nav, auto by
+   breakpoint), login screen. Verified locally (DB, health, auth gate on/off,
+   responsive layouts, prod build). Dev: `backend` on :8016, `frontend` on :5173.
 2. **Core split** — trips, members, add/edit expense (equal / % / exact / shares),
    per-currency balance engine, who-owes-whom.
 3. **Multi-currency UI** — currency per expense, live-rates strip + ≈INR brackets,
