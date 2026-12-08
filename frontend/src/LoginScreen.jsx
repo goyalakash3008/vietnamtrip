@@ -108,7 +108,7 @@ export default function LoginScreen({ config = {} }) {
         </div>
 
         <p className="text-center text-xs text-slate-400 mt-5">
-          Vietnam Trip · splitting costs, not friendships · access by invitation
+          access by invitation
         </p>
       </div>
     </div>
