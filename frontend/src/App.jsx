@@ -170,7 +170,7 @@ export default function App() {
               </div>
               {currentTrip && tab === 'expenses' && <ExpensesView trip={currentTrip} members={members} onChange={bump} refreshKey={refreshKey} rates={rates} />}
               {currentTrip && tab === 'balances' && <BalancesView trip={currentTrip} refreshKey={refreshKey} />}
-              {currentTrip && tab === 'people'   && <PeopleView trip={currentTrip} key={refreshKey} />}
+              {currentTrip && tab === 'people'   && <PeopleView trip={currentTrip} user={user} key={refreshKey} />}
               {currentTrip && tab === 'settle'   && <SettleView trip={currentTrip} members={members} rates={rates} refreshKey={refreshKey} onChange={bump} />}
               {currentTrip && tab === 'docs'     && <DocumentsView trip={currentTrip} members={members} />}
             </section>

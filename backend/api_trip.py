@@ -198,6 +198,8 @@ def add_member(trip_id: int, body: dict, request: Request):
       - login:  display_name + username + password → password sign-in
     Omit both for a split-only member who can't sign in."""
     user = _acting_user(request)
+    if user.get("role") != "owner":
+        raise HTTPException(403, "Only the trip owner can add people")
     name = (body.get("display_name") or "").strip()
     if not name:
         raise HTTPException(400, "A name is required")
@@ -206,7 +208,7 @@ def add_member(trip_id: int, body: dict, request: Request):
     email = (body.get("email") or "").strip().lower() or None
 
     conn = get_conn()
-    _trip_or_404(conn, trip_id); _require_member(conn, trip_id, user)
+    _trip_or_404(conn, trip_id)
     linked_user_id = None
 
     if username or password:
@@ -243,15 +245,53 @@ def add_member(trip_id: int, body: dict, request: Request):
 @router.patch("/trips/{trip_id}/members/{mid}")
 def update_member(trip_id: int, mid: int, body: dict, request: Request):
     user = _acting_user(request)
+    if user.get("role") != "owner":
+        raise HTTPException(403, "Only the trip owner can edit people")
     conn = get_conn()
-    _trip_or_404(conn, trip_id); _require_member(conn, trip_id, user)
+    _trip_or_404(conn, trip_id)
     m = conn.execute("SELECT * FROM trip_members WHERE id=? AND trip_id=?", (mid, trip_id)).fetchone()
     if not m:
         conn.close(); raise HTTPException(404, "Member not found")
     name = (body.get("display_name") or m["display_name"]).strip()
+    is_pw = (m["email"] or "").endswith("@vn.local")
+    uid = m["user_id"]
+    new_email = m["email"]
+
+    if is_pw:
+        new_username = (body.get("username") or "").strip().lower()
+        new_password = body.get("password")
+        cur_username = (m["email"] or "").replace("@vn.local", "")
+        if new_username and new_username != cur_username:
+            if conn.execute("SELECT 1 FROM users WHERE LOWER(username)=? AND id<>?",
+                            (new_username, uid or -1)).fetchone():
+                conn.close(); raise HTTPException(400, "That username is already taken")
+            new_email = f"{new_username}@vn.local"
+        if uid:
+            sets, vals = ["name=?"], [name]
+            if new_email != m["email"]:
+                sets += ["username=?", "email=?"]; vals += [new_username, new_email]
+            if new_password:
+                sets += ["password_hash=?"]; vals += [_auth.hash_password(new_password)]
+            vals.append(uid)
+            conn.execute(f"UPDATE users SET {', '.join(sets)} WHERE id=?", vals)
+    else:
+        em = (body.get("email") or "").strip().lower() or None
+        if em and em != m["email"] and conn.execute(
+                "SELECT 1 FROM trip_members WHERE trip_id=? AND email=? AND id<>?", (trip_id, em, mid)).fetchone():
+            conn.close(); raise HTTPException(400, "Someone with that email is already in this trip")
+        new_email = em
+        uid = None
+        if em:
+            conn.execute("INSERT OR IGNORE INTO users (email, name, role, active) VALUES (?,?,?,1)", (em, name, "member"))
+            row = conn.execute("SELECT id FROM users WHERE email=?", (em,)).fetchone()
+            if row:
+                uid = row["id"]
+                conn.execute("UPDATE users SET name=? WHERE id=?", (name, uid))
+
     active = 1 if body.get("active", m["active"]) else 0
-    conn.execute("UPDATE trip_members SET display_name=?, active=? WHERE id=?", (name, active, mid))
-    _log(conn, trip_id, user, "update", "member", mid, body)
+    conn.execute("UPDATE trip_members SET display_name=?, email=?, user_id=?, active=? WHERE id=?",
+                 (name, new_email, uid, active, mid))
+    _log(conn, trip_id, user, "update", "member", mid, {"name": name})
     conn.commit(); conn.close()
     return {"ok": True}
 
@@ -259,8 +299,10 @@ def update_member(trip_id: int, mid: int, body: dict, request: Request):
 @router.delete("/trips/{trip_id}/members/{mid}")
 def delete_member(trip_id: int, mid: int, request: Request):
     user = _acting_user(request)
+    if user.get("role") != "owner":
+        raise HTTPException(403, "Only the trip owner can remove people")
     conn = get_conn()
-    _trip_or_404(conn, trip_id); _require_member(conn, trip_id, user)
+    _trip_or_404(conn, trip_id)
     # Block removal if the member is tied to any expense or settlement.
     used = conn.execute(
         """SELECT
