@@ -1,0 +1,22 @@
+# Caddy site block for vn.goyalakash.com
+#
+# Lives on the shared GCP VM alongside hisaab/finance/atlas. This block is
+# APPENDED to /etc/caddy/Caddyfile (it does not replace the file). It reuses the
+# Cloudflare Origin wildcard cert (*.goyalakash.com) that already serves the
+# hisaab/finance blocks, so no new cert is needed.
+#
+# Phase 1 (now): serve the static coming-soon page from /opt/vietnamtrip/site.
+# Phase 2 (later): when the real SPA + FastAPI app ships, swap the body for:
+#     encode gzip
+#     tls /etc/caddy/certs/finance.pem /etc/caddy/certs/finance.key
+#     handle /api/* { reverse_proxy 127.0.0.1:8016 }
+#     handle { root * /opt/vietnamtrip/app/frontend/dist
+#              try_files {path} /index.html
+#              file_server }
+
+vn.goyalakash.com {
+    encode gzip
+    tls /etc/caddy/certs/finance.pem /etc/caddy/certs/finance.key
+    root * /opt/vietnamtrip/site
+    file_server
+}

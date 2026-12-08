@@ -3,48 +3,43 @@
 A little Splitwise for our Vietnam crew — track shared expenses and settle up
 without the maths. Lives at **https://vn.goyalakash.com**.
 
-> Status: **coming-soon page + infra scaffold**. The real expense-splitting
-> features come next.
-
-## Stack
-
-Mirrors the hisaab app so deployment on the same VM is identical:
-
-| Layer     | Tech                                   |
-| --------- | -------------------------------------- |
-| Frontend  | Vite + React + TypeScript (built SPA)  |
-| Backend   | FastAPI + uvicorn (Python)             |
-| Process   | systemd unit `vietnamtrip-api`         |
-| Web server| nginx (serves SPA, proxies `/api/`)    |
-| Edge      | Cloudflare → VM over Tailscale         |
+> **Status:** coming-soon page is **live**; the real expense-splitting app is
+> scaffolded only. See [docs/00-CONTEXT.md](docs/00-CONTEXT.md).
 
 ## Layout
 
 ```
-frontend/   Vite + React SPA  →  builds to frontend/dist/ (served by nginx)
-backend/    FastAPI app        →  run by uvicorn on 127.0.0.1:8016
-deploy/     nginx conf, systemd unit, deploy.sh
+site/        Static coming-soon page (served live now)
+frontend/    Vite + React + TS SPA  → builds to frontend/dist/ (phase 2)
+backend/     FastAPI app            → uvicorn on 127.0.0.1:8016 (phase 2)
+deploy/
+  caddy/        vn.goyalakash.com Caddy site block
+  systemd/      vietnamtrip-api systemd unit (phase 2)
+  push-site.ps1 Deploy the coming-soon page to the VM
+docs/        Context + infrastructure (source of truth)
 ```
 
-## How it fits on the VM (alongside hisaab)
+## Infra, in one line
 
-hisaab is the nginx `default_server` (catch-all). vn is added as a **name-based**
-`server` block (`server_name vn.goyalakash.com`, no `default_server`), so:
+Cloudflare (proxied A record) → shared **GCP VM** → **Caddy** reverse proxy →
+static page (now) / SPA + FastAPI (later). It coexists with the hisaab/finance and
+atlas apps on the same box and reuses the `*.goyalakash.com` origin cert. Full
+detail: [docs/01-INFRASTRUCTURE.md](docs/01-INFRASTRUCTURE.md).
 
-- requests for `vn.goyalakash.com` → vn's block → vn's `dist/` and port **8016**
-- everything else (incl. `hisaab.goyalakash.com`) → the default_server → hisaab
+## Deploy the coming-soon page
 
-**No changes to hisaab are needed.** The two coexist. Ports differ (hisaab 8015,
-vn 8016); paths differ (`/opt/finance` vs `/opt/vietnamtrip`).
+```powershell
+pwsh deploy\push-site.ps1
+```
 
-DNS for `vn.goyalakash.com` is already a proxied A record to the VM (Cloudflare).
+Idempotent: uploads `site/index.html`, installs it at `/opt/vietnamtrip/site/`,
+ensures the `vn.goyalakash.com` block is in `/etc/caddy/Caddyfile`, then validates
+and reloads Caddy.
 
-## Local development
-
-Two terminals:
+## Local development (phase 2 app)
 
 ```bash
-# backend  → http://127.0.0.1:8016
+# backend → http://127.0.0.1:8016
 cd backend
 python3 -m venv venv && source venv/bin/activate
 pip install -r requirements.txt
@@ -52,49 +47,8 @@ uvicorn main:app --reload --port 8016
 ```
 
 ```bash
-# frontend → http://localhost:5173  (proxies /api to :8016)
+# frontend → http://localhost:5173 (proxies /api to :8016)
 cd frontend
 npm install
 npm run dev
 ```
-
-## Deploy to the VM
-
-The DNS is done; this wires nginx + systemd. On the VM:
-
-```bash
-git clone https://github.com/goyalakash3008/vietnamtrip.git /tmp/vietnamtrip-src
-cd /tmp/vietnamtrip-src
-sudo RUN_USER=<the-user-hisaab-runs-as> ./deploy/deploy.sh
-```
-
-`deploy.sh` is idempotent and safe to re-run on every update. It:
-
-1. clones/updates the repo into `/opt/vietnamtrip/app`
-2. creates the Python venv and installs backend deps
-3. `npm ci && npm run build` → `frontend/dist/`
-4. writes + starts the `vietnamtrip-api` systemd unit (port 8016)
-5. writes + enables the nginx site, runs `nginx -t`, reloads nginx
-
-Find the user hisaab runs as (so vn matches):
-
-```bash
-systemctl show finance-api -p User
-```
-
-### Verify
-
-```bash
-curl -s http://127.0.0.1:8016/api/health                        # backend direct
-curl -s -H 'Host: vn.goyalakash.com' http://127.0.0.1/api/health # through nginx
-```
-
-Then open https://vn.goyalakash.com.
-
-### Notes
-
-- Deploys from branch `claude/great-archimedes-2tqk31` by default (override with
-  `BRANCH=main`). Merge to `main` when you want that to be the deploy branch.
-- If your nginx uses `conf.d/` instead of `sites-available/`+`sites-enabled/`,
-  the script detects it and writes there instead.
-- If `/api/` uses a different port on your VM, pass `PORT=...`.
