@@ -32,6 +32,9 @@ app.add_middleware(SessionMiddleware, secret_key=_auth.SECRET_KEY, same_site="la
 
 app.include_router(_auth.router, prefix="/api/auth", tags=["auth"])
 
+import api_trip
+app.include_router(api_trip.router, prefix="/api", tags=["trip"])
+
 # Paths reachable without a token (the login handshake + health).
 _AUTH_PUBLIC = ("/api/auth/google/", "/api/auth/config", "/api/auth/login", "/api/health")
 

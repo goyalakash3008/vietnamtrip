@@ -1,0 +1,315 @@
+"""Trip-scoped API: trips, members, expenses (with split computation) and balances.
+
+Mounted under /api. Access is enforced by the global gate in main.py (a valid token
+for every /api/* when AUTH_ENABLED). In open dev mode there's no request.state.user,
+so we act as the seeded owner. Per-trip membership is checked for writes.
+"""
+import datetime
+import json
+
+from fastapi import APIRouter, HTTPException, Request
+
+import auth as _auth
+from db import get_conn
+import money
+import balances as _balances
+
+router = APIRouter()
+
+
+# ── helpers ────────────────────────────────────────────────────────────────────
+def _acting_user(request: Request) -> dict:
+    """The signed-in user, or (in open dev mode) the seeded owner."""
+    u = getattr(request.state, "user", None)
+    if u:
+        return u
+    conn = get_conn()
+    r = conn.execute("SELECT * FROM users WHERE email=?", (_auth.OWNER_EMAIL,)).fetchone()
+    conn.close()
+    if not r:
+        raise HTTPException(401, "Not authenticated")
+    return dict(r)
+
+
+def _now() -> str:
+    return datetime.datetime.utcnow().isoformat(timespec="seconds")
+
+
+def _log(conn, trip_id, user, action, entity, entity_id, detail=None):
+    conn.execute(
+        "INSERT INTO activity_log (trip_id, actor_user_id, action, entity, entity_id, detail) VALUES (?,?,?,?,?,?)",
+        (trip_id, user.get("id"), action, entity, entity_id, json.dumps(detail) if detail else None))
+
+
+def _trip_or_404(conn, trip_id):
+    t = conn.execute("SELECT * FROM trips WHERE id=?", (trip_id,)).fetchone()
+    if not t:
+        conn.close(); raise HTTPException(404, "Trip not found")
+    return dict(t)
+
+
+def _require_member(conn, trip_id, user):
+    """Owner (app role) may touch any trip; otherwise the user must be a trip member."""
+    if user.get("role") == "owner":
+        return
+    r = conn.execute("SELECT 1 FROM trip_members WHERE trip_id=? AND user_id=? AND active=1",
+                     (trip_id, user.get("id"))).fetchone()
+    if not r:
+        conn.close(); raise HTTPException(403, "You're not a member of this trip")
+
+
+def _members(conn, trip_id):
+    return [dict(r) for r in conn.execute(
+        "SELECT * FROM trip_members WHERE trip_id=? ORDER BY id", (trip_id,)).fetchall()]
+
+
+def _expense_out(conn, e) -> dict:
+    d = dict(e)
+    d["splits"] = [dict(r) for r in conn.execute(
+        "SELECT member_id, share_type, share_value, computed_amount FROM expense_splits WHERE expense_id=?",
+        (e["id"],)).fetchall()]
+    d["attachment_count"] = conn.execute(
+        "SELECT COUNT(*) FROM attachments WHERE expense_id=?", (e["id"],)).fetchone()[0]
+    return d
+
+
+# ── static config ───────────────────────────────────────────────────────────────
+@router.get("/currencies")
+def currencies():
+    return {"base": money.BASE_CURRENCY, "currencies": money.CURRENCIES}
+
+
+# ── trips ────────────────────────────────────────────────────────────────────────
+@router.post("/trips")
+def create_trip(body: dict, request: Request):
+    user = _acting_user(request)
+    name = (body.get("name") or "").strip()
+    if not name:
+        raise HTTPException(400, "A trip name is required")
+    base = body.get("base_currency") if body.get("base_currency") in money.CURRENCIES else "INR"
+    conn = get_conn()
+    cur = conn.execute("INSERT INTO trips (name, base_currency, created_by) VALUES (?,?,?)",
+                       (name, base, user["id"]))
+    trip_id = cur.lastrowid
+    # Creator becomes the first member (trip owner).
+    conn.execute(
+        "INSERT INTO trip_members (trip_id, user_id, display_name, email, role) VALUES (?,?,?,?,?)",
+        (trip_id, user["id"], user.get("name") or user.get("email") or "Me", user.get("email"), "owner"))
+    _log(conn, trip_id, user, "create", "trip", trip_id, {"name": name})
+    conn.commit(); conn.close()
+    return {"id": trip_id, "name": name, "base_currency": base}
+
+
+@router.get("/trips/{trip_id}")
+def get_trip(trip_id: int, request: Request):
+    _acting_user(request)
+    conn = get_conn()
+    trip = _trip_or_404(conn, trip_id)
+    trip["members"] = _members(conn, trip_id)
+    conn.close()
+    return trip
+
+
+@router.patch("/trips/{trip_id}")
+def update_trip(trip_id: int, body: dict, request: Request):
+    user = _acting_user(request)
+    conn = get_conn()
+    _trip_or_404(conn, trip_id); _require_member(conn, trip_id, user)
+    name = (body.get("name") or "").strip()
+    if name:
+        conn.execute("UPDATE trips SET name=? WHERE id=?", (name, trip_id))
+    if "archived" in body:
+        conn.execute("UPDATE trips SET archived=? WHERE id=?", (1 if body["archived"] else 0, trip_id))
+    _log(conn, trip_id, user, "update", "trip", trip_id, body)
+    conn.commit(); conn.close()
+    return {"ok": True}
+
+
+# ── members ──────────────────────────────────────────────────────────────────────
+@router.post("/trips/{trip_id}/members")
+def add_member(trip_id: int, body: dict, request: Request):
+    user = _acting_user(request)
+    name = (body.get("display_name") or "").strip()
+    email = (body.get("email") or "").strip().lower() or None
+    if not name:
+        raise HTTPException(400, "A name is required")
+    conn = get_conn()
+    _trip_or_404(conn, trip_id); _require_member(conn, trip_id, user)
+    if email and conn.execute("SELECT 1 FROM trip_members WHERE trip_id=? AND email=?",
+                              (trip_id, email)).fetchone():
+        conn.close(); raise HTTPException(400, "Someone with that email is already in this trip")
+    # Invite: make a users row so they can sign in with Google by this email.
+    linked_user_id = None
+    if email:
+        conn.execute("INSERT OR IGNORE INTO users (email, name, role, active) VALUES (?,?,?,1)",
+                     (email, name, "member"))
+        row = conn.execute("SELECT id FROM users WHERE email=?", (email,)).fetchone()
+        linked_user_id = row["id"] if row else None
+    cur = conn.execute(
+        "INSERT INTO trip_members (trip_id, user_id, display_name, email, role) VALUES (?,?,?,?,?)",
+        (trip_id, linked_user_id, name, email, "member"))
+    mid = cur.lastrowid
+    _log(conn, trip_id, user, "create", "member", mid, {"name": name, "email": email})
+    conn.commit(); conn.close()
+    return {"id": mid}
+
+
+@router.patch("/trips/{trip_id}/members/{mid}")
+def update_member(trip_id: int, mid: int, body: dict, request: Request):
+    user = _acting_user(request)
+    conn = get_conn()
+    _trip_or_404(conn, trip_id); _require_member(conn, trip_id, user)
+    m = conn.execute("SELECT * FROM trip_members WHERE id=? AND trip_id=?", (mid, trip_id)).fetchone()
+    if not m:
+        conn.close(); raise HTTPException(404, "Member not found")
+    name = (body.get("display_name") or m["display_name"]).strip()
+    active = 1 if body.get("active", m["active"]) else 0
+    conn.execute("UPDATE trip_members SET display_name=?, active=? WHERE id=?", (name, active, mid))
+    _log(conn, trip_id, user, "update", "member", mid, body)
+    conn.commit(); conn.close()
+    return {"ok": True}
+
+
+@router.delete("/trips/{trip_id}/members/{mid}")
+def delete_member(trip_id: int, mid: int, request: Request):
+    user = _acting_user(request)
+    conn = get_conn()
+    _trip_or_404(conn, trip_id); _require_member(conn, trip_id, user)
+    # Block removal if the member is tied to any expense or settlement.
+    used = conn.execute(
+        """SELECT
+             (SELECT COUNT(*) FROM expenses WHERE paid_by_member_id=? AND deleted_at IS NULL)
+           + (SELECT COUNT(*) FROM expense_splits s JOIN expenses e ON e.id=s.expense_id
+                WHERE s.member_id=? AND e.deleted_at IS NULL)
+           + (SELECT COUNT(*) FROM settlements WHERE (from_member_id=? OR to_member_id=?) AND deleted_at IS NULL)
+        """, (mid, mid, mid, mid)).fetchone()[0]
+    if used:
+        conn.close()
+        raise HTTPException(400, "This person is part of existing expenses — remove or reassign those first.")
+    conn.execute("DELETE FROM trip_members WHERE id=? AND trip_id=?", (mid, trip_id))
+    _log(conn, trip_id, user, "delete", "member", mid)
+    conn.commit(); conn.close()
+    return {"ok": True}
+
+
+# ── expenses ─────────────────────────────────────────────────────────────────────
+@router.get("/trips/{trip_id}/expenses")
+def list_expenses(trip_id: int, request: Request):
+    _acting_user(request)
+    conn = get_conn()
+    _trip_or_404(conn, trip_id)
+    rows = conn.execute(
+        "SELECT * FROM expenses WHERE trip_id=? AND deleted_at IS NULL ORDER BY spent_at DESC, id DESC",
+        (trip_id,)).fetchall()
+    out = [_expense_out(conn, e) for e in rows]
+    conn.close()
+    return out
+
+
+def _validate_and_build_splits(body, amount, ccy):
+    method = body.get("split_method") or "equal"
+    parts = body.get("splits") or []
+    # Normalise: [{member_id, share_value?}]
+    parts = [{"member_id": int(p["member_id"]), "share_value": p.get("share_value")} for p in parts]
+    err = money.validate_split_input(method, amount, ccy, parts)
+    if err:
+        raise HTTPException(400, err)
+    return method, money.compute_splits(amount, ccy, method, parts)
+
+
+@router.post("/trips/{trip_id}/expenses")
+def create_expense(trip_id: int, body: dict, request: Request):
+    user = _acting_user(request)
+    conn = get_conn()
+    _trip_or_404(conn, trip_id); _require_member(conn, trip_id, user)
+    try:
+        amount = float(body.get("orig_amount"))
+    except (TypeError, ValueError):
+        conn.close(); raise HTTPException(400, "A valid amount is required")
+    ccy = body.get("orig_currency") or "INR"
+    paid_by = body.get("paid_by_member_id")
+    if not paid_by:
+        conn.close(); raise HTTPException(400, "Choose who paid")
+    method, splits = _validate_and_build_splits(body, amount, ccy)
+    cur = conn.execute(
+        """INSERT INTO expenses
+           (trip_id, description, category, orig_amount, orig_currency, paid_by_member_id,
+            spent_at, split_method, created_by, created_at)
+           VALUES (?,?,?,?,?,?,?,?,?,?)""",
+        (trip_id, (body.get("description") or "").strip(), body.get("category") or "General",
+         amount, ccy, int(paid_by), body.get("spent_at") or datetime.date.today().isoformat(),
+         method, user["id"], _now()))
+    eid = cur.lastrowid
+    for s in splits:
+        conn.execute(
+            "INSERT INTO expense_splits (expense_id, member_id, share_type, share_value, computed_amount) VALUES (?,?,?,?,?)",
+            (eid, s["member_id"], s["share_type"], s["share_value"], s["computed_amount"]))
+    _log(conn, trip_id, user, "create", "expense", eid,
+         {"amount": amount, "currency": ccy, "desc": body.get("description")})
+    conn.commit()
+    e = conn.execute("SELECT * FROM expenses WHERE id=?", (eid,)).fetchone()
+    out = _expense_out(conn, e)
+    conn.close()
+    return out
+
+
+@router.patch("/trips/{trip_id}/expenses/{eid}")
+def update_expense(trip_id: int, eid: int, body: dict, request: Request):
+    user = _acting_user(request)
+    conn = get_conn()
+    _trip_or_404(conn, trip_id); _require_member(conn, trip_id, user)
+    e = conn.execute("SELECT * FROM expenses WHERE id=? AND trip_id=? AND deleted_at IS NULL",
+                     (eid, trip_id)).fetchone()
+    if not e:
+        conn.close(); raise HTTPException(404, "Expense not found")
+    amount = float(body.get("orig_amount", e["orig_amount"]))
+    ccy = body.get("orig_currency") or e["orig_currency"]
+    paid_by = int(body.get("paid_by_member_id") or e["paid_by_member_id"])
+    # Recompute splits if any split input is supplied, else keep existing.
+    if "splits" in body or "split_method" in body:
+        method, splits = _validate_and_build_splits(
+            {"split_method": body.get("split_method") or e["split_method"], "splits": body.get("splits")},
+            amount, ccy)
+        conn.execute("DELETE FROM expense_splits WHERE expense_id=?", (eid,))
+        for s in splits:
+            conn.execute(
+                "INSERT INTO expense_splits (expense_id, member_id, share_type, share_value, computed_amount) VALUES (?,?,?,?,?)",
+                (eid, s["member_id"], s["share_type"], s["share_value"], s["computed_amount"]))
+    else:
+        method = e["split_method"]
+    conn.execute(
+        """UPDATE expenses SET description=?, category=?, orig_amount=?, orig_currency=?,
+           paid_by_member_id=?, spent_at=?, split_method=?, updated_at=? WHERE id=?""",
+        (body.get("description", e["description"]), body.get("category", e["category"]),
+         amount, ccy, paid_by, body.get("spent_at", e["spent_at"]), method, _now(), eid))
+    _log(conn, trip_id, user, "update", "expense", eid, body)
+    conn.commit()
+    row = conn.execute("SELECT * FROM expenses WHERE id=?", (eid,)).fetchone()
+    out = _expense_out(conn, row)
+    conn.close()
+    return out
+
+
+@router.delete("/trips/{trip_id}/expenses/{eid}")
+def delete_expense(trip_id: int, eid: int, request: Request):
+    user = _acting_user(request)
+    conn = get_conn()
+    _trip_or_404(conn, trip_id); _require_member(conn, trip_id, user)
+    e = conn.execute("SELECT 1 FROM expenses WHERE id=? AND trip_id=? AND deleted_at IS NULL",
+                     (eid, trip_id)).fetchone()
+    if not e:
+        conn.close(); raise HTTPException(404, "Expense not found")
+    conn.execute("UPDATE expenses SET deleted_at=? WHERE id=?", (_now(), eid))
+    _log(conn, trip_id, user, "delete", "expense", eid)
+    conn.commit(); conn.close()
+    return {"ok": True}
+
+
+# ── balances ─────────────────────────────────────────────────────────────────────
+@router.get("/trips/{trip_id}/balances")
+def trip_balances(trip_id: int, request: Request):
+    _acting_user(request)
+    conn = get_conn()
+    _trip_or_404(conn, trip_id)
+    conn.close()
+    return _balances.compute_balances(trip_id)

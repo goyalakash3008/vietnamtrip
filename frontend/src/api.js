@@ -40,9 +40,10 @@ async function send(method, path, body) {
   return res.json()
 }
 
-const post = (path, body) => send('POST', path, body)
-const put  = (path, body) => send('PUT', path, body)
-const del  = (path)       => send('DELETE', path)
+const post  = (path, body) => send('POST', path, body)
+const put   = (path, body) => send('PUT', path, body)
+const patch = (path, body) => send('PATCH', path, body)
+const del   = (path)       => send('DELETE', path)
 
 // Multipart upload — let the browser set the boundary (no Content-Type header).
 async function postForm(path, formData) {
@@ -68,8 +69,26 @@ export const api = {
   updateUser: (id, body)   => put(`/auth/users/${id}`, body),
   deleteUser: (id)         => del(`/auth/users/${id}`),
 
-  // Trips (Phase 1 stub; expenses/splits/settlements land in Phase 2)
-  trips:      ()           => get('/trips'),
+  // Trips
+  trips:       ()              => get('/trips'),
+  createTrip:  (body)         => post('/trips', body),
+  trip:        (id)           => get(`/trips/${id}`),
+  updateTrip:  (id, body)     => patch(`/trips/${id}`, body),
+  currencies:  ()             => get('/currencies'),
+
+  // Members
+  addMember:    (tid, body)       => post(`/trips/${tid}/members`, body),
+  updateMember: (tid, mid, body)  => patch(`/trips/${tid}/members/${mid}`, body),
+  deleteMember: (tid, mid)        => del(`/trips/${tid}/members/${mid}`),
+
+  // Expenses
+  expenses:      (tid)            => get(`/trips/${tid}/expenses`),
+  addExpense:    (tid, body)      => post(`/trips/${tid}/expenses`, body),
+  updateExpense: (tid, eid, body) => patch(`/trips/${tid}/expenses/${eid}`, body),
+  deleteExpense: (tid, eid)       => del(`/trips/${tid}/expenses/${eid}`),
+
+  // Balances
+  balances:    (tid)          => get(`/trips/${tid}/balances`),
 
   _postForm: postForm,
 }

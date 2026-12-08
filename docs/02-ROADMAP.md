@@ -84,8 +84,15 @@ activity_log   trip_id, actor, action, entity, entity_id, detail   (trust / disp
    Frontend: responsive app shell (desktop sidebar / mobile bottom-nav, auto by
    breakpoint), login screen. Verified locally (DB, health, auth gate on/off,
    responsive layouts, prod build). Dev: `backend` on :8016, `frontend` on :5173.
-2. **Core split** — trips, members, add/edit expense (equal / % / exact / shares),
-   per-currency balance engine, who-owes-whom.
+2. **Core split** — ✅ **DONE.** Trips (create/switch, multi-trip), members
+   (invite by name/email, remove), add/edit/delete expenses with all four split
+   methods (equal / % / exact / shares) and a live split preview, soft-delete +
+   activity log. Per-currency **balance engine** (`balances.py`) with debt
+   simplification per currency, and an FX helper (`fx.py`, live + cached + fallback)
+   for the display-only ≈INR hint. Split math is exact integer-minor-unit
+   (`money.py`). UI: Expenses / Balances / People views on the responsive shell.
+   Verified end-to-end (INR/USD/VND netting, all split methods, guardrails) and
+   in-browser on desktop + mobile; prod build compiles.
 3. **Multi-currency UI** — currency per expense, live-rates strip + ≈INR brackets,
    daily rate fetch + cache.
 4. **Attachments** — upload, validation, thumbnails, authed serving.
