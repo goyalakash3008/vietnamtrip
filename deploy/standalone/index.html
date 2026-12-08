@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Vietnam Trip — group expense splitting for our crew. Coming soon." />
+    <meta name="theme-color" content="#04120f" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23da251d'/%3E%3Cpath fill='%23ffff00' d='M32 13l4.6 14.1h14.8l-12 8.7 4.6 14.1L32 41.2 20 49.9l4.6-14.1-12-8.7h14.8z'/%3E%3C/svg%3E"
+    />
+    <title>Vietnam Trip · Coming Soon</title>
+    <style>
+      :root {
+        --bg: #04120f;
+        --teal: #0ea5a3;
+        --gold: #fbbf24;
+        --text: #e7f3ef;
+        --muted: #9fc0b6;
+        --card: rgba(8, 28, 24, 0.55);
+        --border: rgba(255, 255, 255, 0.08);
+      }
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      html, body { height: 100%; }
+      body {
+        font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
+          Helvetica, Arial, sans-serif;
+        color: var(--text);
+        background: radial-gradient(1200px 800px at 15% -10%, #0b3b33 0%, transparent 55%),
+          radial-gradient(1000px 700px at 110% 20%, #0a2e4d 0%, transparent 50%), var(--bg);
+        -webkit-font-smoothing: antialiased;
+      }
+      .page {
+        min-height: 100%;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        position: relative;
+        overflow: hidden;
+      }
+      .aurora {
+        position: absolute;
+        inset: -25% -10% auto -10%;
+        height: 65%;
+        background: conic-gradient(from 180deg at 50% 50%,
+          rgba(14, 165, 163, 0.27), rgba(251, 191, 36, 0.13),
+          rgba(218, 37, 29, 0.13), rgba(14, 165, 163, 0.27));
+        filter: blur(90px);
+        opacity: 0.55;
+        animation: drift 18s ease-in-out infinite alternate;
+      }
+      @keyframes drift {
+        from { transform: translate3d(-4%, -2%, 0) rotate(0deg); }
+        to { transform: translate3d(4%, 3%, 0) rotate(12deg); }
+      }
+      .card {
+        position: relative;
+        width: min(640px, 100%);
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 24px;
+        padding: clamp(28px, 5vw, 48px);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        box-shadow: 0 30px 80px -40px rgba(0, 0, 0, 0.8);
+      }
+      .eyebrow {
+        font-size: 14px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--gold);
+        font-weight: 600;
+      }
+      h1 {
+        margin-top: 10px;
+        font-size: clamp(38px, 8vw, 62px);
+        line-height: 1.02;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        display: flex;
+        flex-direction: column;
+      }
+      h1 .accent {
+        background: linear-gradient(90deg, var(--teal), var(--gold));
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+      }
+      .lede {
+        margin-top: 18px;
+        font-size: clamp(16px, 2.4vw, 19px);
+        line-height: 1.6;
+        color: var(--muted);
+        max-width: 46ch;
+      }
+      .features { list-style: none; margin-top: 30px; display: grid; gap: 14px; }
+      .features li {
+        display: flex; gap: 14px; align-items: flex-start;
+        padding: 14px 16px; border: 1px solid var(--border);
+        border-radius: 14px; background: rgba(255, 255, 255, 0.02);
+      }
+      .features .fi { font-size: 22px; line-height: 1.4; }
+      .features strong { display: block; font-size: 15px; }
+      .features div span { display: block; margin-top: 2px; color: var(--muted); font-size: 14px; }
+      .foot {
+        margin-top: 32px; display: flex; align-items: center; gap: 8px;
+        font-size: 13px; color: var(--muted);
+      }
+      .foot .sep { opacity: 0.4; }
+      .dot {
+        width: 9px; height: 9px; border-radius: 50%;
+        background: #22c55e; box-shadow: 0 0 10px rgba(34, 197, 94, 0.53);
+      }
+      @media (prefers-reduced-motion: reduce) { .aurora { animation: none; } }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+      <div class="aurora" aria-hidden="true"></div>
+      <section class="card">
+        <p class="eyebrow">🇻🇳 Vietnam 2026</p>
+        <h1>
+          <span>Vietnam Trip</span>
+          <span class="accent">Coming soon</span>
+        </h1>
+        <p class="lede">
+          Splitting costs, not friendships. A little Splitwise for our crew —
+          track what everyone spends and settle up without the maths.
+        </p>
+        <ul class="features">
+          <li>
+            <span class="fi" aria-hidden="true">🧾</span>
+            <div>
+              <strong>Log every expense</strong>
+              <span>Pho, cab fares, the Ha Long cruise — add it in seconds.</span>
+            </div>
+          </li>
+          <li>
+            <span class="fi" aria-hidden="true">⚖️</span>
+            <div>
+              <strong>Split it fairly</strong>
+              <span>Equally, by shares, or exact amounts. However the group rolls.</span>
+            </div>
+          </li>
+          <li>
+            <span class="fi" aria-hidden="true">🤝</span>
+            <div>
+              <strong>Settle up easy</strong>
+              <span>See who owes whom, trimmed to the fewest transfers.</span>
+            </div>
+          </li>
+        </ul>
+        <footer class="foot">
+          <span class="dot" aria-hidden="true"></span>
+          <span>Site is live</span>
+          <span class="sep">·</span>
+          <span>vn.goyalakash.com</span>
+        </footer>
+      </section>
+    </main>
+  </body>
+</html>
