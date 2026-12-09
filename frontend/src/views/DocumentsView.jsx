@@ -3,12 +3,14 @@ import { Plus, Loader2, Trash2, Eye, FileText, FolderOpen, User, Search } from '
 import { api } from '../api'
 import { docType } from '../docTypes'
 import DocumentModal from '../components/DocumentModal'
+import DocumentDetailModal from '../components/DocumentDetailModal'
 
 const isImg = (f) => (f.mime || '').startsWith('image/') || /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(f.filename || '')
 
 export default function DocumentsView({ trip, members }) {
   const [docs, setDocs] = useState(null)
   const [modal, setModal] = useState(false)
+  const [detail, setDetail] = useState(null)
   const [thumbs, setThumbs] = useState({})
   const [q, setQ] = useState('')
   const urls = useRef([])
@@ -86,7 +88,8 @@ export default function DocumentsView({ trip, members }) {
           {filtered.map(d => {
             const t = docType(d.doc_type)
             return (
-              <div key={d.id} className="glass p-4">
+              <div key={d.id} onClick={() => setDetail(d)}
+                className="glass p-4 cursor-pointer hover:shadow-md transition-shadow">
                 <div className="flex items-start gap-3">
                   <div className="w-10 h-10 rounded-xl flex items-center justify-center text-white shrink-0" style={{ background: t.color }}>
                     <t.icon size={18} />
@@ -101,13 +104,18 @@ export default function DocumentsView({ trip, members }) {
                       {d.note && <span className="text-[11px] text-slate-400">{d.note}</span>}
                     </div>
                   </div>
-                  <button onClick={() => delDoc(d)} className="text-slate-300 hover:text-red-500 p-1 shrink-0" aria-label="Delete document"><Trash2 size={15} /></button>
+                  <button onClick={(e) => { e.stopPropagation(); view(d.files[0]) }} disabled={!d.files.length}
+                    className="text-[12px] font-semibold text-[#f15a29] border border-[#f15a29] rounded-lg px-2.5 py-1 hover:bg-[var(--teal-soft)] disabled:opacity-40 inline-flex items-center gap-1 shrink-0" aria-label="View">
+                    <Eye size={13} /> View
+                  </button>
+                  <button onClick={(e) => { e.stopPropagation(); delDoc(d) }} className="text-slate-300 hover:text-red-500 p-1 shrink-0" aria-label="Delete document"><Trash2 size={15} /></button>
                 </div>
 
                 {d.files.length > 0 && (
                   <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 mt-3">
                     {d.files.map(f => (
-                      <div key={f.id} className="relative group border border-[var(--border)] rounded-lg overflow-hidden bg-slate-50 aspect-square">
+                      <div key={f.id} onClick={(e) => { e.stopPropagation(); view(f) }}
+                        className="relative border border-[var(--border)] rounded-lg overflow-hidden bg-slate-50 aspect-square cursor-pointer hover:border-[#f15a29]">
                         {isImg(f) && thumbs[f.id] ? (
                           <img src={thumbs[f.id]} alt={f.filename} className="w-full h-full object-cover" />
                         ) : (
@@ -115,10 +123,7 @@ export default function DocumentsView({ trip, members }) {
                             <FileText size={22} /><span className="text-[9px] truncate w-full text-center mt-1">{f.filename}</span>
                           </div>
                         )}
-                        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-colors flex items-center justify-center gap-1 opacity-0 group-hover:opacity-100">
-                          <button onClick={() => view(f)} className="bg-white/90 rounded-md p-1 text-slate-700" aria-label="View"><Eye size={14} /></button>
-                          <button onClick={() => delFile(f)} className="bg-white/90 rounded-md p-1 text-red-500" aria-label="Delete file"><Trash2 size={14} /></button>
-                        </div>
+                        <div className="absolute bottom-1 right-1 bg-white/90 rounded-md p-0.5 text-slate-700 shadow-sm"><Eye size={13} /></div>
                       </div>
                     ))}
                   </div>
@@ -137,6 +142,7 @@ export default function DocumentsView({ trip, members }) {
       </button>
 
       {modal && <DocumentModal trip={trip} members={members} onClose={() => setModal(false)} onSaved={onSaved} />}
+      {detail && <DocumentDetailModal trip={trip} doc={detail} onClose={() => setDetail(null)} onChanged={load} />}
     </div>
   )
 }

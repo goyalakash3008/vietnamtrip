@@ -31,6 +31,18 @@ DOC_TYPES = ["Flight ticket", "Visa", "Passport", "Hotel voucher",
              "Attraction ticket", "Transport", "Insurance", "ID", "Other"]
 
 
+def _fsync_dir(path: str) -> None:
+    """Flush a directory entry to disk so a new file survives an unclean crash."""
+    try:
+        fd = os.open(path, os.O_RDONLY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+    except OSError:
+        pass
+
+
 async def _store_upload(f: UploadFile, dest_dir: str) -> dict:
     """Validate (PDF/image, <=10MB) and stream a file to dest_dir. Returns metadata."""
     ext = os.path.splitext(f.filename or "")[1].lower()
@@ -51,6 +63,8 @@ async def _store_upload(f: UploadFile, dest_dir: str) -> dict:
                 w.close(); os.remove(abs_path)
                 raise HTTPException(400, f"'{f.filename}' is larger than 10 MB")
             w.write(chunk)
+        w.flush(); os.fsync(w.fileno())
+    _fsync_dir(dest_dir)
     return {"filename": f.filename or stored, "abs": abs_path,
             "mime": mime or "application/octet-stream", "size": size}
 
@@ -608,6 +622,8 @@ async def upload_attachments(trip_id: int, eid: int, request: Request, files: li
                     w.close(); os.remove(abs_path); conn.close()
                     raise HTTPException(400, f"'{f.filename}' is larger than 10 MB")
                 w.write(chunk)
+            w.flush(); os.fsync(w.fileno())
+        _fsync_dir(dest_dir)
         rel = os.path.relpath(abs_path, ATTACH_DIR)
         cur = conn.execute(
             "INSERT INTO attachments (expense_id, filename, stored_path, mime, size, uploaded_by) VALUES (?,?,?,?,?,?)",
