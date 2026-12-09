@@ -20,7 +20,10 @@ if ($Build) {
 }
 
 Write-Host "==> Packaging (backend + dist + deploy; no venv/data/secrets)"
-tar --force-local -czf $tmp -C $root `
+# Windows bsdtar (tar.exe) rejects --force-local and handles drive-letter paths
+# fine without it; only GNU tar (Git-Bash) needs the flag. This script runs under
+# PowerShell → bsdtar, so no flag.
+tar -czf $tmp -C $root `
   --exclude='backend/venv' --exclude='backend/data' --exclude='frontend/node_modules' `
   --exclude='*__pycache__*' --exclude='*.pyc' --exclude='.git' `
   backend frontend/dist deploy

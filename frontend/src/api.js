@@ -87,6 +87,7 @@ export const api = {
   addMember:    (tid, body)       => post(`/trips/${tid}/members`, body),
   updateMember: (tid, mid, body)  => patch(`/trips/${tid}/members/${mid}`, body),
   deleteMember: (tid, mid)        => del(`/trips/${tid}/members/${mid}`),
+  memberPassword: (tid, mid)      => get(`/trips/${tid}/members/${mid}/password`),
 
   // Expenses
   expenses:      (tid)            => get(`/trips/${tid}/expenses`),

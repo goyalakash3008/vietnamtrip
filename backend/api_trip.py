@@ -234,8 +234,8 @@ def add_member(trip_id: int, body: dict, request: Request):
         if conn.execute("SELECT 1 FROM trip_members WHERE trip_id=? AND email=?", (trip_id, email)).fetchone():
             conn.close(); raise HTTPException(400, "That username is already in this trip")
         conn.execute(
-            "INSERT INTO users (email, name, role, active, username, password_hash) VALUES (?,?,?,1,?,?)",
-            (email, name, "member", username, _auth.hash_password(password)))
+            "INSERT INTO users (email, name, role, active, username, password_hash, pw_enc) VALUES (?,?,?,1,?,?,?)",
+            (email, name, "member", username, _auth.hash_password(password), _auth.encrypt_secret(password)))
         row = conn.execute("SELECT id FROM users WHERE email=?", (email,)).fetchone()
         linked_user_id = row["id"] if row else None
     elif email:
@@ -285,7 +285,8 @@ def update_member(trip_id: int, mid: int, body: dict, request: Request):
             if new_email != m["email"]:
                 sets += ["username=?", "email=?"]; vals += [new_username, new_email]
             if new_password:
-                sets += ["password_hash=?"]; vals += [_auth.hash_password(new_password)]
+                sets += ["password_hash=?", "pw_enc=?"]
+                vals += [_auth.hash_password(new_password), _auth.encrypt_secret(new_password)]
             vals.append(uid)
             conn.execute(f"UPDATE users SET {', '.join(sets)} WHERE id=?", vals)
     else:
@@ -308,6 +309,27 @@ def update_member(trip_id: int, mid: int, body: dict, request: Request):
     _log(conn, trip_id, user, "update", "member", mid, {"name": name})
     conn.commit(); conn.close()
     return {"ok": True}
+
+
+@router.get("/trips/{trip_id}/members/{mid}/password")
+def reveal_member_password(trip_id: int, mid: int, request: Request):
+    """Owner-only: reveal a password member's current password (decrypted at rest).
+    Returns {password: null, stored: false} for members created before the
+    encrypted copy existed — the owner can reset to set a viewable password."""
+    user = _acting_user(request)
+    if user.get("role") != "owner":
+        raise HTTPException(403, "Only the trip owner can view passwords")
+    conn = get_conn()
+    _trip_or_404(conn, trip_id)
+    m = conn.execute("SELECT * FROM trip_members WHERE id=? AND trip_id=?", (mid, trip_id)).fetchone()
+    if not m:
+        conn.close(); raise HTTPException(404, "Member not found")
+    if not (m["email"] or "").endswith("@vn.local") or not m["user_id"]:
+        conn.close(); raise HTTPException(400, "This member has no password login")
+    row = conn.execute("SELECT pw_enc FROM users WHERE id=?", (m["user_id"],)).fetchone()
+    conn.close()
+    pw = _auth.decrypt_secret(row["pw_enc"]) if row else None
+    return {"password": pw, "stored": pw is not None}
 
 
 @router.delete("/trips/{trip_id}/members/{mid}")

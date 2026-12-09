@@ -60,6 +60,31 @@ def verify_password(pw: str, stored: str) -> bool:
         return False
 
 
+# ── Reversible password storage (owner-viewable member passwords) ─────────────
+# The PBKDF2 hash above authenticates logins; it can't be reversed. To let the
+# trip owner SEE a member's current password, we ALSO keep an encrypted-at-rest
+# copy (Fernet, AES-128-CBC + HMAC) keyed off AUTH_SECRET_KEY. A DB leak alone
+# doesn't expose passwords unless the server secret leaks with it. Rotating
+# AUTH_SECRET_KEY makes old ciphertext undecryptable (reveal falls back to None).
+def _fernet():
+    from cryptography.fernet import Fernet
+    key = base64.urlsafe_b64encode(hashlib.sha256(SECRET_KEY.encode()).digest())
+    return Fernet(key)
+
+
+def encrypt_secret(plaintext: str) -> str:
+    return _fernet().encrypt(plaintext.encode()).decode()
+
+
+def decrypt_secret(token) -> str | None:
+    if not token:
+        return None
+    try:
+        return _fernet().decrypt(str(token).encode()).decode()
+    except Exception:
+        return None
+
+
 oauth = OAuth()
 if GOOGLE_CLIENT_ID:
     oauth.register(

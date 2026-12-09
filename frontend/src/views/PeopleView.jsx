@@ -146,6 +146,23 @@ function EditMemberModal({ trip, member, onClose, onSaved }) {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
 
+  // Current-password reveal (owner-only; decrypted at rest on the server).
+  const [curPw, setCurPw] = useState(null)   // null = not fetched yet
+  const [curShown, setCurShown] = useState(false)
+  const [curBusy, setCurBusy] = useState(false)
+  const [curNote, setCurNote] = useState('')
+
+  const revealCur = async () => {
+    if (curShown) return setCurShown(false)
+    if (curPw != null) return setCurShown(true)
+    setCurBusy(true); setCurNote('')
+    try {
+      const r = await api.memberPassword(trip.id, member.id)
+      if (r.stored && r.password != null) { setCurPw(r.password); setCurShown(true) }
+      else setCurNote('Not stored yet — set a new password below to make it viewable.')
+    } catch (e) { setCurNote(e.message) } finally { setCurBusy(false) }
+  }
+
   const save = async () => {
     if (!name.trim()) return setErr('Name is required')
     setBusy(true); setErr('')
@@ -174,6 +191,22 @@ function EditMemberModal({ trip, member, onClose, onSaved }) {
         <>
           <label className="block text-xs font-semibold text-slate-500 mb-1">Username</label>
           <input value={username} onChange={e => setUsername(e.target.value)} className={inputCls + ' mb-3'} />
+
+          <label className="block text-xs font-semibold text-slate-500 mb-1">Current password</label>
+          <div className="relative mb-1">
+            <input readOnly
+              value={curShown && curPw != null ? curPw : (curPw != null ? '••••••••••' : '')}
+              placeholder={curNote ? '' : 'Tap the eye to reveal'}
+              className={inputCls + ' pr-10 bg-slate-50 font-mono'} />
+            <button type="button" onClick={revealCur} tabIndex={-1}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+              aria-label={curShown ? 'Hide password' : 'Show password'}>
+              {curBusy ? <Loader2 size={16} className="animate-spin" /> : curShown ? <EyeOff size={16} /> : <Eye size={16} />}
+            </button>
+          </div>
+          {curNote && <p className="text-[11px] text-amber-600 mb-2">{curNote}</p>}
+          <div className="mb-3" />
+
           <label className="block text-xs font-semibold text-slate-500 mb-1">New password <span className="text-slate-400 font-normal">(leave blank to keep)</span></label>
           <div className="relative">
             <input value={password} onChange={e => setPassword(e.target.value)} type={showPw ? 'text' : 'password'} autoComplete="new-password" className={inputCls + ' pr-10'} />

@@ -37,6 +37,7 @@ def init_db():
             role          TEXT DEFAULT 'member',   -- 'owner' | 'member'
             active        INTEGER DEFAULT 1,
             password_hash TEXT,                     -- local login (dev / fallback)
+            pw_enc        TEXT,                     -- encrypted-at-rest copy (owner-viewable)
             username      TEXT,
             created_at    TEXT DEFAULT (datetime('now'))
         );
@@ -196,9 +197,17 @@ def init_db():
         CREATE INDEX IF NOT EXISTS idx_attach_expense ON attachments(expense_id);
         CREATE INDEX IF NOT EXISTS idx_activity_trip  ON activity_log(trip_id);
     """)
+    _migrate(conn)
     conn.commit()
     conn.close()
     print(f"DB ready at {DB_PATH}")
+
+
+def _migrate(conn):
+    """Idempotent column adds for DBs created before a column existed."""
+    cols = {r["name"] for r in conn.execute("PRAGMA table_info(users)").fetchall()}
+    if "pw_enc" not in cols:
+        conn.execute("ALTER TABLE users ADD COLUMN pw_enc TEXT")
 
 
 if __name__ == "__main__":
