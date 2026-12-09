@@ -746,6 +746,35 @@ async def create_document(trip_id: int, request: Request,
     return {"id": did}
 
 
+@router.patch("/trips/{trip_id}/documents/{did}")
+def update_document(trip_id: int, did: int, body: dict, request: Request):
+    """Edit a document's metadata (title, type, whose, note). Files are managed
+    separately. Collaborative: any trip member can edit, like expenses."""
+    user = _acting_user(request)
+    conn = get_conn()
+    _trip_or_404(conn, trip_id); _require_member(conn, trip_id, user)
+    d = conn.execute("SELECT * FROM documents WHERE id=? AND trip_id=? AND deleted_at IS NULL",
+                     (did, trip_id)).fetchone()
+    if not d:
+        conn.close(); raise HTTPException(404, "Document not found")
+    title = ((body.get("title") if "title" in body else d["title"]) or "").strip() or d["title"]
+    doc_type = body.get("doc_type") or d["doc_type"]
+    if "note" in body:
+        note = (body.get("note") or "").strip() or None
+    else:
+        note = d["note"]
+    if "member_id" in body:
+        m = body.get("member_id")
+        mid = int(m) if (m not in (None, "", "null") and str(m).isdigit()) else None
+    else:
+        mid = d["member_id"]
+    conn.execute("UPDATE documents SET title=?, doc_type=?, member_id=?, note=? WHERE id=?",
+                 (title, doc_type, mid, note, did))
+    _log(conn, trip_id, user, "update", "document", did, {"title": title, "type": doc_type})
+    conn.commit(); conn.close()
+    return {"ok": True}
+
+
 @router.post("/trips/{trip_id}/documents/{did}/files")
 async def add_document_files(trip_id: int, did: int, request: Request, files: list[UploadFile] = File(...)):
     user = _acting_user(request)

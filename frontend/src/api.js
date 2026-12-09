@@ -113,6 +113,7 @@ export const api = {
   // Trip documents (tickets, visa, passport, vouchers…)
   documents:       (tid)        => get(`/trips/${tid}/documents`),
   addDocument:     (tid, fd)    => postForm(`/trips/${tid}/documents`, fd),
+  updateDocument:  (tid, did, body) => patch(`/trips/${tid}/documents/${did}`, body),
   addDocFiles:     (tid, did, fd) => postForm(`/trips/${tid}/documents/${did}/files`, fd),
   docFileBlob:     (fid)        => getBlob(`/document-files/${fid}`),
   deleteDocument:  (did)        => del(`/documents/${did}`),
