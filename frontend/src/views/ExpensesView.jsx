@@ -6,7 +6,7 @@ import ExpenseModal from '../components/ExpenseModal'
 import FilterBar from '../components/FilterBar'
 
 const CAT_COLOR = {
-  Food: '#f6b93b', Stay: '#15406e', Flights: '#0891b2', Transport: '#f15a29',
+  Food: '#f6b93b', Stay: '#15406e', Flights: '#0891b2', Visa: '#16a34a', Transport: '#f15a29',
   Activities: '#8b5cf6', Shopping: '#ec4899', Other: '#64748b', General: '#64748b',
 }
 const catColor = (c) => CAT_COLOR[c] || '#64748b'
