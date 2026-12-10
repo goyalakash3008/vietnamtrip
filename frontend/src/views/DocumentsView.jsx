@@ -1,9 +1,13 @@
 import { useEffect, useState } from 'react'
-import { Plus, Loader2, Trash2, Eye, FolderOpen, User, Search, Pencil } from 'lucide-react'
+import { Plus, Loader2, Trash2, Eye, FolderOpen, Search, Pencil } from 'lucide-react'
 import { api } from '../api'
 import { docType, DOC_TYPES } from '../docTypes'
 import DocumentModal from '../components/DocumentModal'
 import DocumentDetailModal from '../components/DocumentDetailModal'
+
+const PERSON_COLORS = ['#f15a29', '#3b82f6', '#8b5cf6', '#ec4899', '#0ea5a3', '#f6b93b', '#ef4444']
+const personColor = (id) => PERSON_COLORS[Math.abs(id) % PERSON_COLORS.length]
+const initials = (name) => (name || '?').trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase()
 
 export default function DocumentsView({ trip, members }) {
   const [docs, setDocs] = useState(null)
@@ -98,9 +102,11 @@ export default function DocumentsView({ trip, members }) {
                     <div className="font-semibold text-slate-700 text-sm truncate">{d.title}</div>
                     <div className="flex flex-wrap items-center gap-1 mt-0.5">
                       <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded-md" style={{ background: `${t.color}1f`, color: t.color }}>{d.doc_type}</span>
-                      {d.member_name && (
-                        <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 inline-flex items-center gap-1"><User size={10} />{d.member_name}</span>
-                      )}
+                      {d.members?.map(m => (
+                        <span key={m.id} title={m.name}
+                          className="text-[10px] font-bold px-1.5 py-0.5 rounded-md text-white"
+                          style={{ background: personColor(m.id) }}>{initials(m.name)}</span>
+                      ))}
                       {d.note && <span className="text-[11px] text-slate-400 truncate">{d.note}</span>}
                     </div>
                   </div>

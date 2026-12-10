@@ -694,6 +694,40 @@ def delete_attachment(aid: int, request: Request):
 
 
 # ── trip documents (travel papers: tickets, visa, passport, vouchers…) ────────────
+def _parse_id_list(raw):
+    """Accept a JSON array string, a comma list, a single id, or a real list → [int]."""
+    if raw is None:
+        return []
+    vals = raw if isinstance(raw, (list, tuple)) else None
+    if vals is None:
+        s = str(raw).strip()
+        if not s:
+            return []
+        try:
+            v = json.loads(s)
+            vals = v if isinstance(v, list) else [v]
+        except Exception:
+            vals = s.split(",")
+    out = []
+    for v in vals:
+        try:
+            out.append(int(v))
+        except (TypeError, ValueError):
+            pass
+    return out
+
+
+def _doc_member_ids(conn, did):
+    return [r["member_id"] for r in conn.execute(
+        "SELECT member_id FROM document_members WHERE doc_id=? ORDER BY member_id", (did,)).fetchall()]
+
+
+def _set_doc_members(conn, did, ids):
+    conn.execute("DELETE FROM document_members WHERE doc_id=?", (did,))
+    for mid in ids:
+        conn.execute("INSERT OR IGNORE INTO document_members (doc_id, member_id) VALUES (?,?)", (did, mid))
+
+
 @router.get("/trips/{trip_id}/documents")
 def list_documents(trip_id: int, request: Request):
     _acting_user(request)
@@ -706,7 +740,9 @@ def list_documents(trip_id: int, request: Request):
     out = []
     for d in docs:
         dd = dict(d)
-        dd["member_name"] = names.get(d["member_id"])
+        mids = _doc_member_ids(conn, d["id"])
+        dd["members"] = [{"id": mid, "name": names.get(mid)} for mid in mids if names.get(mid)]
+        dd["member_name"] = ", ".join(m["name"] for m in dd["members"]) or None  # back-compat / search
         dd["files"] = [dict(r) for r in conn.execute(
             "SELECT id, filename, mime, size FROM doc_files WHERE doc_id=? ORDER BY id", (d["id"],)).fetchall()]
         out.append(dd)
@@ -717,7 +753,8 @@ def list_documents(trip_id: int, request: Request):
 @router.post("/trips/{trip_id}/documents")
 async def create_document(trip_id: int, request: Request,
                           title: str = Form(...), doc_type: str = Form("Other"),
-                          member_id: str = Form(None), note: str = Form(None),
+                          member_id: str = Form(None), member_ids: str = Form(None),
+                          note: str = Form(None),
                           files: list[UploadFile] = File(default=[])):
     user = _acting_user(request)
     conn = get_conn()
@@ -725,11 +762,17 @@ async def create_document(trip_id: int, request: Request,
     title = (title or "").strip()
     if not title:
         conn.close(); raise HTTPException(400, "A title is required")
-    mid = int(member_id) if (member_id and str(member_id).isdigit()) else None
+    valid = {m["id"] for m in _members(conn, trip_id)}
+    mids = _parse_id_list(member_ids)
+    if not mids and member_id:          # back-compat with the old single field
+        mids = _parse_id_list(member_id)
+    mids = [m for m in mids if m in valid]
+    legacy = mids[0] if len(mids) == 1 else None   # keep the legacy column meaningful
     cur = conn.execute(
         "INSERT INTO documents (trip_id, title, doc_type, member_id, note, created_by, created_at) VALUES (?,?,?,?,?,?,?)",
-        (trip_id, title, doc_type, mid, (note or "").strip() or None, user["id"], _now()))
+        (trip_id, title, doc_type, legacy, (note or "").strip() or None, user["id"], _now()))
     did = cur.lastrowid
+    _set_doc_members(conn, did, mids)
     dest = os.path.join(DOC_DIR, str(trip_id), str(did))
     try:
         for f in files:
@@ -763,13 +806,16 @@ def update_document(trip_id: int, did: int, body: dict, request: Request):
         note = (body.get("note") or "").strip() or None
     else:
         note = d["note"]
-    if "member_id" in body:
-        m = body.get("member_id")
-        mid = int(m) if (m not in (None, "", "null") and str(m).isdigit()) else None
+    if "member_ids" in body or "member_id" in body:
+        valid = {m["id"] for m in _members(conn, trip_id)}
+        mids = _parse_id_list(body.get("member_ids")) if "member_ids" in body else _parse_id_list(body.get("member_id"))
+        mids = [m for m in mids if m in valid]
+        _set_doc_members(conn, did, mids)
+        legacy = mids[0] if len(mids) == 1 else None
     else:
-        mid = d["member_id"]
+        legacy = d["member_id"]
     conn.execute("UPDATE documents SET title=?, doc_type=?, member_id=?, note=? WHERE id=?",
-                 (title, doc_type, mid, note, did))
+                 (title, doc_type, legacy, note, did))
     _log(conn, trip_id, user, "update", "document", did, {"title": title, "type": doc_type})
     conn.commit(); conn.close()
     return {"ok": True}

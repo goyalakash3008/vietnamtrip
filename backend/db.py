@@ -188,9 +188,21 @@ def init_db():
             FOREIGN KEY (doc_id) REFERENCES documents(id)
         );
 
+        -- Whose document (many-to-many): a document can belong to several members,
+        -- or to none = the whole trip ("All"). Supersedes documents.member_id, which
+        -- is kept only for legacy rows and backfilled into here on migration.
+        CREATE TABLE IF NOT EXISTS document_members (
+            doc_id    INTEGER NOT NULL,
+            member_id INTEGER NOT NULL,
+            PRIMARY KEY (doc_id, member_id),
+            FOREIGN KEY (doc_id) REFERENCES documents(id),
+            FOREIGN KEY (member_id) REFERENCES trip_members(id)
+        );
+
         CREATE INDEX IF NOT EXISTS idx_members_trip   ON trip_members(trip_id);
         CREATE INDEX IF NOT EXISTS idx_documents_trip ON documents(trip_id);
         CREATE INDEX IF NOT EXISTS idx_docfiles_doc   ON doc_files(doc_id);
+        CREATE INDEX IF NOT EXISTS idx_docmembers_doc ON document_members(doc_id);
         CREATE INDEX IF NOT EXISTS idx_expenses_trip  ON expenses(trip_id);
         CREATE INDEX IF NOT EXISTS idx_splits_expense ON expense_splits(expense_id);
         CREATE INDEX IF NOT EXISTS idx_settle_trip    ON settlements(trip_id);
@@ -208,6 +220,21 @@ def _migrate(conn):
     cols = {r["name"] for r in conn.execute("PRAGMA table_info(users)").fetchall()}
     if "pw_enc" not in cols:
         conn.execute("ALTER TABLE users ADD COLUMN pw_enc TEXT")
+    # Backfill the many-to-many whose-document table from the legacy single member_id,
+    # so documents created before multi-member keep their owner.
+    conn.execute("""CREATE TABLE IF NOT EXISTS document_members (
+        doc_id    INTEGER NOT NULL,
+        member_id INTEGER NOT NULL,
+        PRIMARY KEY (doc_id, member_id),
+        FOREIGN KEY (doc_id) REFERENCES documents(id),
+        FOREIGN KEY (member_id) REFERENCES trip_members(id)
+    )""")
+    for r in conn.execute(
+        """SELECT id, member_id FROM documents
+           WHERE member_id IS NOT NULL
+             AND id NOT IN (SELECT doc_id FROM document_members)""").fetchall():
+        conn.execute("INSERT OR IGNORE INTO document_members (doc_id, member_id) VALUES (?,?)",
+                     (r["id"], r["member_id"]))
 
 
 if __name__ == "__main__":

@@ -9,8 +9,11 @@ export default function DocumentModal({ trip, members, doc, onClose, onSaved }) 
   const active = members.filter(m => m.active)
   const [title, setTitle] = useState(doc?.title || '')
   const [type, setType] = useState(doc?.doc_type || 'Flight ticket')
-  const [member, setMember] = useState(doc?.member_id ? String(doc.member_id) : '')   // '' = whole trip
+  // [] = whole trip ("All"); otherwise the specific members this document belongs to.
+  const [memberIds, setMemberIds] = useState(
+    doc?.members?.length ? doc.members.map(m => m.id) : (doc?.member_id ? [doc.member_id] : []))
   const [note, setNote] = useState(doc?.note || '')
+  const toggleMember = (id) => setMemberIds(ids => ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id])
   const [files, setFiles] = useState([])
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -25,13 +28,13 @@ export default function DocumentModal({ trip, members, doc, onClose, onSaved }) 
       if (editing) {
         await api.updateDocument(trip.id, doc.id, {
           title: title.trim(), doc_type: type,
-          member_id: member || null, note: note.trim(),
+          member_ids: memberIds, note: note.trim(),
         })
       } else {
         const fd = new FormData()
         fd.append('title', title.trim())
         fd.append('doc_type', type)
-        if (member) fd.append('member_id', member)
+        fd.append('member_ids', JSON.stringify(memberIds))
         if (note.trim()) fd.append('note', note.trim())
         files.forEach(f => fd.append('files', f))
         await api.addDocument(trip.id, fd)
@@ -71,14 +74,23 @@ export default function DocumentModal({ trip, members, doc, onClose, onSaved }) 
         ))}
       </div>
 
-      <div className="flex gap-2 mb-3">
-        <div className="flex-1">
-          <label className="block text-xs font-semibold text-slate-500 mb-1">Whose (optional)</label>
-          <select value={member} onChange={e => setMember(e.target.value)} className={inputCls}>
-            <option value="">Whole trip</option>
-            {active.map(m => <option key={m.id} value={m.id}>{m.display_name}</option>)}
-          </select>
-        </div>
+      <label className="block text-xs font-semibold text-slate-500 mb-1">Whose (optional)</label>
+      <div className="flex flex-wrap gap-1.5 mb-3">
+        <button type="button" onClick={() => setMemberIds([])}
+          className={`px-3 py-1.5 rounded-full text-[12px] font-semibold border ${memberIds.length === 0
+            ? 'border-[#15406e] bg-[var(--navy-light)] text-[#15406e]' : 'border-slate-200 text-slate-500'}`}>
+          All (whole trip)
+        </button>
+        {active.map(m => {
+          const on = memberIds.includes(m.id)
+          return (
+            <button key={m.id} type="button" onClick={() => toggleMember(m.id)}
+              className={`px-3 py-1.5 rounded-full text-[12px] font-semibold border ${on
+                ? 'border-[#f15a29] bg-[var(--teal-soft)] text-[#f15a29]' : 'border-slate-200 text-slate-500'}`}>
+              {m.display_name}
+            </button>
+          )
+        })}
       </div>
 
       <label className="block text-xs font-semibold text-slate-500 mb-1">Note (optional)</label>
