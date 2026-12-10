@@ -162,7 +162,7 @@ export default function App() {
           <EmptyTrips onNew={() => setShowNewTrip(true)} />
         ) : (
           <>
-            <RatesStrip rates={rates} date={ratesDate} onRefresh={refreshRates} />
+            {tab !== 'docs' && <RatesStrip rates={rates} date={ratesDate} onRefresh={refreshRates} />}
             <section className="mt-5">
               <div className="section-head">
                 <span className="section-bar" />

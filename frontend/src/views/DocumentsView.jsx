@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Plus, Loader2, Trash2, Eye, FolderOpen, User, Search, Pencil } from 'lucide-react'
 import { api } from '../api'
-import { docType } from '../docTypes'
+import { docType, DOC_TYPES } from '../docTypes'
 import DocumentModal from '../components/DocumentModal'
 import DocumentDetailModal from '../components/DocumentDetailModal'
 
@@ -11,11 +11,15 @@ export default function DocumentsView({ trip, members }) {
   const [detail, setDetail] = useState(null)
   const [editing, setEditing] = useState(null)
   const [q, setQ] = useState('')
+  const [cat, setCat] = useState('all')
 
   const load = () => api.documents(trip.id).then(setDocs).catch(() => setDocs([]))
   useEffect(() => { load() }, [trip.id])
 
+  const presentTypes = DOC_TYPES.filter(t => (docs || []).some(d => d.doc_type === t.key))
+
   const filtered = (docs || []).filter(d => {
+    if (cat !== 'all' && d.doc_type !== cat) return false
     const s = q.trim().toLowerCase()
     if (!s) return true
     return (d.title || '').toLowerCase().includes(s)
@@ -34,23 +38,39 @@ export default function DocumentsView({ trip, members }) {
   return (
     <div className="space-y-4">
       <div className="glass p-4">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <div className="font-bold text-[#15406e]">Documents</div>
-            <div className="text-[12px] text-slate-400">
-              Tickets, visas, passports, vouchers{docs ? ` · ${filtered.length} of ${docs.length}` : ''}
-            </div>
+        <div className="flex items-center gap-3">
+          <div className="shrink-0">
+            <div className="font-bold text-[#15406e] leading-tight">Documents</div>
+            <div className="text-[12px] text-slate-400">{docs ? `${filtered.length} of ${docs.length}` : '…'}</div>
+          </div>
+          <div className="relative flex-1 min-w-0">
+            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search…"
+              className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400/40" />
           </div>
           <button onClick={() => setModal(true)}
             className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-semibold text-white bg-[#f15a29] hover:bg-[#d94e1f] shrink-0">
             <Plus size={16} /> Add document
           </button>
         </div>
-        <div className="relative mt-2.5">
-          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search anything…"
-            className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400/40" />
-        </div>
+        {presentTypes.length > 1 && (
+          <div className="flex flex-wrap gap-1.5 mt-3">
+            <button onClick={() => setCat('all')}
+              className={`px-3 py-1.5 rounded-full text-[12px] font-semibold border ${cat === 'all'
+                ? 'border-[#15406e] bg-[var(--navy-light)] text-[#15406e]' : 'border-slate-200 text-slate-500'}`}>
+              All
+            </button>
+            {presentTypes.map(t => (
+              <button key={t.key} onClick={() => setCat(c => c === t.key ? 'all' : t.key)}
+                className="px-3 py-1.5 rounded-full text-[12px] font-semibold border inline-flex items-center gap-1.5"
+                style={cat === t.key
+                  ? { background: t.color, borderColor: t.color, color: '#fff' }
+                  : { borderColor: '#e2e8f0', color: '#64748b' }}>
+                <t.icon size={13} /> {t.key}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {docs === null ? (
@@ -62,7 +82,7 @@ export default function DocumentsView({ trip, members }) {
           <p className="text-sm mt-1 max-w-xs">Add flight tickets, visas, passports, hotel vouchers and attraction tickets here.</p>
         </div>
       ) : filtered.length === 0 ? (
-        <div className="glass p-8 text-center text-slate-400 text-sm">No documents match your search.</div>
+        <div className="glass p-8 text-center text-slate-400 text-sm">No documents match your filter.</div>
       ) : (
         <div className="space-y-2.5">
           {filtered.map(d => {
