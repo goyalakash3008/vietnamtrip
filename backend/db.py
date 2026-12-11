@@ -63,8 +63,10 @@ def init_db():
             user_id      INTEGER,
             display_name TEXT NOT NULL,
             email        TEXT,
-            role         TEXT DEFAULT 'member',    -- 'owner' | 'member'
-            active       INTEGER DEFAULT 1,
+            role         TEXT DEFAULT 'member',    -- 'owner' | 'member' (trip admin)
+            active       INTEGER DEFAULT 1,        -- 0 = removed/deactivated (hard off)
+            in_splits    INTEGER DEFAULT 1,        -- 0 = not part of expense splits / Paid-by
+            is_traveller INTEGER DEFAULT 1,        -- 0 = hidden from the document 'Whose' picker
             created_at   TEXT DEFAULT (datetime('now')),
             FOREIGN KEY (trip_id) REFERENCES trips(id),
             FOREIGN KEY (user_id) REFERENCES users(id),
@@ -220,6 +222,13 @@ def _migrate(conn):
     cols = {r["name"] for r in conn.execute("PRAGMA table_info(users)").fetchall()}
     if "pw_enc" not in cols:
         conn.execute("ALTER TABLE users ADD COLUMN pw_enc TEXT")
+    # Per-member participation flags (Expense Share / Traveller). Default 1 so every
+    # existing member keeps sharing expenses and showing in the document picker.
+    mcols = {r["name"] for r in conn.execute("PRAGMA table_info(trip_members)").fetchall()}
+    if "in_splits" not in mcols:
+        conn.execute("ALTER TABLE trip_members ADD COLUMN in_splits INTEGER DEFAULT 1")
+    if "is_traveller" not in mcols:
+        conn.execute("ALTER TABLE trip_members ADD COLUMN is_traveller INTEGER DEFAULT 1")
     # Backfill the many-to-many whose-document table from the legacy single member_id,
     # so documents created before multi-member keep their owner.
     conn.execute("""CREATE TABLE IF NOT EXISTS document_members (

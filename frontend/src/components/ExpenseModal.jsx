@@ -42,7 +42,12 @@ function computeSplits(amount, ccy, method, ids, vals) {
 export default function ExpenseModal({ trip, members, expense, onClose, onSaved }) {
   const editing = !!expense
   const active = members.filter(m => m.active)
-  const firstId = active[0]?.id
+  // Who can be split with / set as Paid-by: members with Expense Share on, plus anyone
+  // already on THIS expense (so editing an old one never silently drops a member).
+  const inExpense = new Set(
+    expense ? [...expense.splits.map(s => s.member_id), expense.paid_by_member_id] : [])
+  const splitable = active.filter(m => m.in_splits !== 0 || inExpense.has(m.id))
+  const firstId = splitable[0]?.id
 
   const [desc, setDesc] = useState(expense?.description || '')
   const [amount, setAmount] = useState(expense?.orig_amount ?? '')
@@ -52,7 +57,7 @@ export default function ExpenseModal({ trip, members, expense, onClose, onSaved 
   const [paidBy, setPaidBy] = useState(expense?.paid_by_member_id || firstId)
   const [method, setMethod] = useState(expense?.split_method || 'equal')
   const [ids, setIds] = useState(
-    expense ? expense.splits.map(s => s.member_id) : active.map(m => m.id))
+    expense ? expense.splits.map(s => s.member_id) : splitable.map(m => m.id))
   const [vals, setVals] = useState(() => {
     const v = {}; (expense?.splits || []).forEach(s => { v[s.member_id] = s.share_value }); return v
   })
@@ -142,7 +147,7 @@ export default function ExpenseModal({ trip, members, expense, onClose, onSaved 
         <div className="flex-1">
           <label className="block text-xs font-semibold text-slate-500 mb-1">Paid by</label>
           <select value={paidBy} onChange={e => setPaidBy(Number(e.target.value))} className={inputCls}>
-            {active.map(m => <option key={m.id} value={m.id}>{m.display_name}</option>)}
+            {splitable.map(m => <option key={m.id} value={m.id}>{m.display_name}</option>)}
           </select>
         </div>
         <div className="flex-1">
@@ -172,7 +177,7 @@ export default function ExpenseModal({ trip, members, expense, onClose, onSaved 
       </div>
 
       <div className="glass divide-y divide-[var(--border)] mb-2">
-        {active.map(m => {
+        {splitable.map(m => {
           const on = ids.includes(m.id)
           return (
             <div key={m.id} className={`flex items-center gap-3 px-3 py-2 ${on ? '' : 'opacity-50'}`}>

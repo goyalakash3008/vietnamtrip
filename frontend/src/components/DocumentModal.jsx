@@ -7,6 +7,10 @@ import { DOC_TYPES } from '../docTypes'
 export default function DocumentModal({ trip, members, doc, onClose, onSaved }) {
   const editing = !!doc
   const active = members.filter(m => m.active)
+  // Who can hold a document: travellers, plus anyone already assigned to THIS document
+  // (so editing never silently drops a member who was later switched off).
+  const assigned = new Set(doc?.members?.map(m => m.id) || (doc?.member_id ? [doc.member_id] : []))
+  const travellers = active.filter(m => m.is_traveller !== 0 || assigned.has(m.id))
   const [title, setTitle] = useState(doc?.title || '')
   const [type, setType] = useState(doc?.doc_type || 'Flight ticket')
   // [] = whole trip ("All"); otherwise the specific members this document belongs to.
@@ -81,7 +85,7 @@ export default function DocumentModal({ trip, members, doc, onClose, onSaved }) 
             ? 'border-[#15406e] bg-[var(--navy-light)] text-[#15406e]' : 'border-slate-200 text-slate-500'}`}>
           All (whole trip)
         </button>
-        {active.map(m => {
+        {travellers.map(m => {
           const on = memberIds.includes(m.id)
           return (
             <button key={m.id} type="button" onClick={() => toggleMember(m.id)}

@@ -7,14 +7,18 @@ const isPwUser = (m) => (m.email || '').endsWith('@vn.local')
 const inputCls = "w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400/40"
 
 export default function PeopleView({ trip, user }) {
-  const isOwner = user?.role === 'owner'
   const [members, setMembers] = useState(null)
+  const isOwner = user?.role === 'owner'
+    || (members || []).some(m => m.role === 'owner' && m.user_id === user?.id)
   const [mode, setMode] = useState('email')   // 'email' | 'login'
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [showPw, setShowPw] = useState(false)
+  const [roleOwner, setRoleOwner] = useState(false)
+  const [inSplits, setInSplits] = useState(true)
+  const [isTraveller, setIsTraveller] = useState(true)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [editing, setEditing] = useState(null)
@@ -25,12 +29,17 @@ export default function PeopleView({ trip, user }) {
   const add = async () => {
     if (!name.trim() || busy) return
     setBusy(true); setErr('')
-    const body = mode === 'login'
-      ? { display_name: name.trim(), username: username.trim(), password }
-      : { display_name: name.trim(), email: email.trim() || undefined }
+    const creds = mode === 'login'
+      ? { username: username.trim(), password }
+      : { email: email.trim() || undefined }
+    const body = {
+      display_name: name.trim(), ...creds,
+      role: roleOwner ? 'owner' : 'member', in_splits: inSplits, is_traveller: isTraveller,
+    }
     try {
       await api.addMember(trip.id, body)
-      setName(''); setEmail(''); setUsername(''); setPassword(''); await load()
+      setName(''); setEmail(''); setUsername(''); setPassword('')
+      setRoleOwner(false); setInSplits(true); setIsTraveller(true); await load()
     } catch (e) { setErr(e.message) } finally { setBusy(false) }
   }
 
@@ -76,6 +85,11 @@ export default function PeopleView({ trip, user }) {
                 </div>
               </div>
             )}
+            <div className="border-t border-slate-100 pt-1 mt-1">
+              <Toggle label="Owner" hint="Can manage people & access" checked={roleOwner} onChange={setRoleOwner} />
+              <Toggle label="Expense Share" hint="Counts in expense splits" checked={inSplits} onChange={setInSplits} />
+              <Toggle label="Traveller" hint="Can hold documents (visa, tickets)" checked={isTraveller} onChange={setIsTraveller} />
+            </div>
             <button onClick={add} disabled={busy || !canAdd}
               className="w-full sm:w-auto px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-[#f15a29] hover:bg-[#d94e1f] disabled:opacity-50 flex items-center justify-center gap-2">
               {busy ? <Loader2 size={15} className="animate-spin" /> : <UserPlus size={15} />} Add
@@ -84,7 +98,7 @@ export default function PeopleView({ trip, user }) {
           {err && <div className="text-sm text-red-600 mt-2">{err}</div>}
           <p className="text-[12px] text-slate-400 mt-2">
             {mode === 'email'
-              ? 'With an email, they sign in with Google. Without one, they still count in splits.'
+              ? 'With an email they sign in with Google; leave it blank for someone who never logs in (e.g. a child). Use the toggles to control splits and documents.'
               : 'They sign in with this username and password — no Google needed.'}
           </p>
         </div>
@@ -103,6 +117,8 @@ export default function PeopleView({ trip, user }) {
               <div className="font-semibold text-slate-700 text-sm flex items-center gap-2">
                 {m.display_name}
                 {m.role === 'owner' && <span className="text-[10px] font-bold text-[#f15a29] bg-[var(--teal-soft)] px-1.5 py-0.5 rounded">OWNER</span>}
+                {m.in_splits === 0 && <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">NO SPLIT</span>}
+                {m.is_traveller === 0 && <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">NO DOCS</span>}
               </div>
               {isOwner && m.email && (
                 <div className="text-[12px] text-slate-400 flex items-center gap-1">
@@ -142,6 +158,9 @@ function EditMemberModal({ trip, member, onClose, onSaved }) {
   const [email, setEmail] = useState(pw ? '' : (member.email || ''))
   const [username, setUsername] = useState(pw ? (member.email || '').replace('@vn.local', '') : '')
   const [password, setPassword] = useState('')
+  const [roleOwner, setRoleOwner] = useState(member.role === 'owner')
+  const [inSplits, setInSplits] = useState(member.in_splits !== 0)
+  const [isTraveller, setIsTraveller] = useState(member.is_traveller !== 0)
   const [showPw, setShowPw] = useState(false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -169,6 +188,9 @@ function EditMemberModal({ trip, member, onClose, onSaved }) {
     const body = pw
       ? { display_name: name.trim(), username: username.trim(), password: password || undefined }
       : { display_name: name.trim(), email: email.trim() || undefined }
+    body.role = roleOwner ? 'owner' : 'member'
+    body.in_splits = inSplits
+    body.is_traveller = isTraveller
     try { await api.updateMember(trip.id, member.id, body); onSaved?.() }
     catch (e) { setErr(e.message); setBusy(false) }
   }
@@ -223,6 +245,26 @@ function EditMemberModal({ trip, member, onClose, onSaved }) {
           <input value={email} onChange={e => setEmail(e.target.value)} placeholder="Email (for Google sign-in)" className={inputCls} />
         </>
       )}
+      <div className="border-t border-slate-100 mt-4 pt-2">
+        <Toggle label="Owner" hint="Can manage people & access" checked={roleOwner} onChange={setRoleOwner} />
+        <Toggle label="Expense Share" hint="Counts in expense splits" checked={inSplits} onChange={setInSplits} />
+        <Toggle label="Traveller" hint="Can hold documents (visa, tickets)" checked={isTraveller} onChange={setIsTraveller} />
+      </div>
     </Modal>
+  )
+}
+
+function Toggle({ label, hint, checked, onChange, disabled }) {
+  return (
+    <button type="button" onClick={() => !disabled && onChange(!checked)} disabled={disabled}
+      className="flex items-center justify-between w-full py-1.5 text-left disabled:opacity-50">
+      <span>
+        <span className="block text-sm font-medium text-slate-600">{label}</span>
+        {hint && <span className="block text-[11px] text-slate-400">{hint}</span>}
+      </span>
+      <span className={`shrink-0 w-9 h-5 rounded-full p-0.5 transition-colors ${checked ? 'bg-[#f15a29]' : 'bg-slate-300'}`}>
+        <span className={`block w-4 h-4 rounded-full bg-white shadow transition-transform ${checked ? 'translate-x-4' : ''}`} />
+      </span>
+    </button>
   )
 }

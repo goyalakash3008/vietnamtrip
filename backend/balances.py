@@ -89,6 +89,10 @@ def compute_balances(trip_id: int) -> dict:
                 major = to_major(v, ccy)
                 bal[ccy] = major
                 approx += major * rates.get(ccy, 0.0)
+        # Non-splitting members (Avni, the Assistant) stay out of balances unless they
+        # still carry a non-zero balance from before they were switched off.
+        if not m["in_splits"] and not bal:
+            continue
         per_member.append({
             "member_id": mid,
             "display_name": m["display_name"],
