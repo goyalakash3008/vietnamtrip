@@ -81,7 +81,8 @@ export default function ActivityView({ trip, members, refreshKey }) {
   }
 
   const chips = (
-    <div className="flex flex-wrap gap-1.5">
+    <div className="sticky z-30 flex flex-wrap gap-1.5 py-2 bg-[#eef1f6]/90 backdrop-blur-sm"
+      style={{ top: 'var(--app-header-h, 0px)' }}>
       {FILTERS.map(f => (
         <button key={f.key} onClick={() => setFilter(f.key)}
           className="px-3 py-1.5 rounded-full text-[12px] font-semibold border"

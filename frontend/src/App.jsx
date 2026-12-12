@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Receipt, Scale, HandCoins, Users, LogOut, Loader2, Plus, PlaneTakeoff, FolderOpen, Activity,
 } from 'lucide-react'
@@ -45,6 +45,21 @@ export default function App() {
   const [showNewTrip, setShowNewTrip] = useState(false)
   const [rates, setRates] = useState(null)
   const [ratesDate, setRatesDate] = useState(null)
+  const [headerH, setHeaderH] = useState(0)
+  const headerRoRef = useRef(null)
+
+  // Callback ref: measures the sticky header once it actually mounts (it isn't in the
+  // tree during the initial loading state) and keeps the height in sync, so sub-bars
+  // like the Activity filter chips can pin themselves right below it.
+  const headerRef = useCallback((node) => {
+    if (headerRoRef.current) { headerRoRef.current.disconnect(); headerRoRef.current = null }
+    if (!node) return
+    setHeaderH(node.offsetHeight)
+    if (typeof ResizeObserver !== 'undefined') {
+      headerRoRef.current = new ResizeObserver(() => setHeaderH(node.offsetHeight))
+      headerRoRef.current.observe(node)
+    }
+  }, [])
 
   const bump = () => setRefreshKey(k => k + 1)
 
@@ -96,11 +111,12 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen" style={{ '--app-header-h': `${headerH}px` }}>
       <div className="max-w-5xl mx-auto px-3 md:px-6 py-3 md:py-5">
 
         {/* ── Header: logo + user, orange top accent, scrolling tab nav ── */}
-        <header className="bg-white rounded-2xl shadow-sm border border-slate-200 border-t-4 border-t-[#f15a29] mb-4 relative z-50">
+        <header ref={headerRef}
+          className="bg-white rounded-2xl shadow-sm border border-slate-200 border-t-4 border-t-[#f15a29] mb-4 relative z-50 sticky top-0">
           <div className="px-4 md:px-6 py-3 flex items-center gap-2.5">
             <VNMark size={34} className="shrink-0" />
             <h1 className="text-lg md:text-xl font-bold text-[#0d2b52] leading-none m-0">Vietnam Trip</h1>
