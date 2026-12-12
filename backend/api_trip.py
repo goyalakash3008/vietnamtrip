@@ -492,12 +492,13 @@ def delete_expense(trip_id: int, eid: int, request: Request):
     user = _acting_user(request)
     conn = get_conn()
     _trip_or_404(conn, trip_id); _require_member(conn, trip_id, user)
-    e = conn.execute("SELECT 1 FROM expenses WHERE id=? AND trip_id=? AND deleted_at IS NULL",
+    e = conn.execute("SELECT description, orig_amount, orig_currency FROM expenses WHERE id=? AND trip_id=? AND deleted_at IS NULL",
                      (eid, trip_id)).fetchone()
     if not e:
         conn.close(); raise HTTPException(404, "Expense not found")
     conn.execute("UPDATE expenses SET deleted_at=? WHERE id=?", (_now(), eid))
-    _log(conn, trip_id, user, "delete", "expense", eid)
+    _log(conn, trip_id, user, "delete", "expense", eid,
+         {"desc": e["description"], "amount": e["orig_amount"], "currency": e["orig_currency"]})
     conn.commit(); conn.close()
     return {"ok": True}
 
@@ -572,14 +573,48 @@ def delete_settlement(trip_id: int, sid: int, request: Request):
     user = _acting_user(request)
     conn = get_conn()
     _trip_or_404(conn, trip_id); _require_member(conn, trip_id, user)
-    r = conn.execute("SELECT 1 FROM settlements WHERE id=? AND trip_id=? AND deleted_at IS NULL",
+    r = conn.execute("SELECT from_member_id, to_member_id, amount, currency FROM settlements WHERE id=? AND trip_id=? AND deleted_at IS NULL",
                      (sid, trip_id)).fetchone()
     if not r:
         conn.close(); raise HTTPException(404, "Settlement not found")
     conn.execute("UPDATE settlements SET deleted_at=? WHERE id=?", (_now(), sid))
-    _log(conn, trip_id, user, "delete", "settlement", sid)
+    _log(conn, trip_id, user, "delete", "settlement", sid,
+         {"from": r["from_member_id"], "to": r["to_member_id"], "amount": r["amount"], "currency": r["currency"]})
     conn.commit(); conn.close()
     return {"ok": True}
+
+
+# ── activity feed (recent expense / settlement / document changes) ─────────────────
+@router.get("/trips/{trip_id}/activity")
+def list_activity(trip_id: int, request: Request, limit: int = 200):
+    _acting_user(request)
+    conn = get_conn()
+    _trip_or_404(conn, trip_id)
+    # Resolve the actor's user id -> this trip's member name (fall back to the user name).
+    mnames = {m["user_id"]: m["display_name"] for m in _members(conn, trip_id) if m["user_id"]}
+    rows = conn.execute(
+        """SELECT * FROM activity_log
+           WHERE trip_id=? AND entity IN ('expense','settlement','document')
+           ORDER BY id DESC LIMIT ?""",
+        (trip_id, max(1, min(limit, 500)))).fetchall()
+    out = []
+    for r in rows:
+        uid = r["actor_user_id"]
+        actor = mnames.get(uid)
+        if not actor and uid:
+            u = conn.execute("SELECT name FROM users WHERE id=?", (uid,)).fetchone()
+            actor = u["name"] if u else None
+        try:
+            detail = json.loads(r["detail"]) if r["detail"] else {}
+        except Exception:
+            detail = {}
+        out.append({
+            "id": r["id"], "action": r["action"], "entity": r["entity"],
+            "entity_id": r["entity_id"], "actor": actor or "Someone",
+            "detail": detail, "created_at": r["created_at"],
+        })
+    conn.close()
+    return out
 
 
 # ── balances ─────────────────────────────────────────────────────────────────────
@@ -906,7 +941,7 @@ def delete_document(did: int, request: Request):
             pass
     conn.execute("DELETE FROM doc_files WHERE doc_id=?", (did,))
     conn.execute("UPDATE documents SET deleted_at=? WHERE id=?", (_now(), did))
-    _log(conn, d["trip_id"], user, "delete", "document", did)
+    _log(conn, d["trip_id"], user, "delete", "document", did, {"title": d["title"], "type": d["doc_type"]})
     conn.commit(); conn.close()
     return {"ok": True}
 

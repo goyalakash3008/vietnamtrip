@@ -95,6 +95,9 @@ export const api = {
   updateExpense: (tid, eid, body) => patch(`/trips/${tid}/expenses/${eid}`, body),
   deleteExpense: (tid, eid)       => del(`/trips/${tid}/expenses/${eid}`),
 
+  // Activity feed
+  activity:    (tid)          => get(`/trips/${tid}/activity`),
+
   // Balances + summary
   balances:    (tid)          => get(`/trips/${tid}/balances`),
   summary:     (tid)          => get(`/trips/${tid}/summary`),

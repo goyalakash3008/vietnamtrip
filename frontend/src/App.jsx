@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
-  Receipt, Scale, HandCoins, Users, LogOut, Loader2, Plus, PlaneTakeoff, FolderOpen,
+  Receipt, Scale, HandCoins, Users, LogOut, Loader2, Plus, PlaneTakeoff, FolderOpen, Activity,
 } from 'lucide-react'
 import { api, getToken, setToken } from './api'
 import VNMark from './components/Logo'
@@ -12,6 +12,7 @@ import BalancesView from './views/BalancesView'
 import PeopleView from './views/PeopleView'
 import SettleView from './views/SettleView'
 import DocumentsView from './views/DocumentsView'
+import ActivityView from './views/ActivityView'
 
 function adoptFragmentToken() {
   if (window.location.hash.startsWith('#token=')) {
@@ -26,6 +27,7 @@ const NAV = [
   { key: 'balances', label: 'Balances', icon: Scale },
   { key: 'settle',   label: 'Settle up', icon: HandCoins },
   { key: 'docs',     label: 'Documents', icon: FolderOpen },
+  { key: 'activity', label: 'Activity', icon: Activity },
   { key: 'people',   label: 'People', icon: Users },
 ]
 
@@ -173,6 +175,7 @@ export default function App() {
               {currentTrip && tab === 'people'   && <PeopleView trip={currentTrip} user={user} key={refreshKey} />}
               {currentTrip && tab === 'settle'   && <SettleView trip={currentTrip} members={members} rates={rates} refreshKey={refreshKey} onChange={bump} />}
               {currentTrip && tab === 'docs'     && <DocumentsView trip={currentTrip} members={members} />}
+              {currentTrip && tab === 'activity' && <ActivityView trip={currentTrip} members={members} refreshKey={refreshKey} />}
             </section>
           </>
         )}
