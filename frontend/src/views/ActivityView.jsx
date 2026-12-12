@@ -57,7 +57,6 @@ function describe(a, nameOf, detailByKey = {}) {
 }
 
 const FILTERS = [
-  { key: 'all', label: 'All', color: '#15406e' },
   { key: 'expense', label: 'Expenses', color: '#f15a29' },
   { key: 'settlement', label: 'Settlements', color: '#0891b2' },
   { key: 'document', label: 'Documents', color: '#8b5cf6' },
@@ -109,7 +108,7 @@ export default function ActivityView({ trip, members, refreshKey }) {
       style={{ top: 'var(--app-header-h, 0px)' }}>
       <div className="flex flex-wrap gap-1.5 flex-1 min-w-0">
         {FILTERS.map(f => (
-          <button key={f.key} onClick={() => setFilter(f.key)}
+          <button key={f.key} onClick={() => setFilter(cur => cur === f.key ? 'all' : f.key)}
             className="px-3 py-1.5 rounded-full text-[12px] font-semibold border"
             style={filter === f.key
               ? { background: f.color, borderColor: f.color, color: '#fff' }
