@@ -31,6 +31,13 @@ export default function ExpensesView({ trip, members, onChange, refreshKey, rate
 
   const categories = useMemo(() => [...new Set((rows || []).map(e => e.category))].sort(), [rows])
 
+  // "Paid by" filter should list only possible payers: members with Expense Share on,
+  // plus anyone already recorded as a payer on an existing expense.
+  const payerMembers = useMemo(() => {
+    const payers = new Set((rows || []).map(e => e.paid_by_member_id))
+    return members.filter(m => m.active && (m.in_splits !== 0 || payers.has(m.id)))
+  }, [members, rows])
+
   // Per-person standing (trip-wide, not filtered): paid, share, net — ranked by paid.
   const total = (rows || []).reduce((s, e) => s + toINR(e.orig_amount, e.orig_currency), 0)
   const persons = useMemo(() => {
@@ -85,7 +92,7 @@ export default function ExpensesView({ trip, members, onChange, refreshKey, rate
 
   return (
     <div className="space-y-4">
-      <FilterBar members={members} categories={categories} value={filters} onChange={setFilters} />
+      <FilterBar members={payerMembers} categories={categories} value={filters} onChange={setFilters} />
       {!canAdd && <p className="text-[12px] text-slate-400 text-center">Add people on the People tab first.</p>}
 
       {/* Per-person KPI cards — single row, horizontal scroll */}
