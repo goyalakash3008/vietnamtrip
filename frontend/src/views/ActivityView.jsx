@@ -53,22 +53,46 @@ function describe(a, nameOf) {
     text: <>{verb} <b>{title}</b></>, amount: a.action === 'update' ? null : amt }
 }
 
+const FILTERS = [
+  { key: 'all', label: 'All', color: '#15406e' },
+  { key: 'expense', label: 'Expenses', color: '#f15a29' },
+  { key: 'settlement', label: 'Settlements', color: '#0891b2' },
+  { key: 'document', label: 'Documents', color: '#8b5cf6' },
+]
+
 export default function ActivityView({ trip, members, refreshKey }) {
   const [acts, setActs] = useState(null)
+  const [filter, setFilter] = useState('all')
   const nameOf = (id) => members.find(m => m.id === id)?.display_name || '—'
 
   useEffect(() => {
     api.activity(trip.id).then(setActs).catch(() => setActs([]))
   }, [trip.id, refreshKey])
 
-  // Group consecutive rows (already newest-first) by calendar day.
+  const shown = (acts || []).filter(a => filter === 'all' || a.entity === filter)
+
+  // Group rows (already newest-first) by calendar day.
   const groups = []
   let curKey = null
-  for (const a of acts || []) {
+  for (const a of shown) {
     const k = toDate(a.created_at).toDateString()
     if (k !== curKey) { groups.push({ label: dayLabel(a.created_at), items: [] }); curKey = k }
     groups[groups.length - 1].items.push(a)
   }
+
+  const chips = (
+    <div className="flex flex-wrap gap-1.5">
+      {FILTERS.map(f => (
+        <button key={f.key} onClick={() => setFilter(f.key)}
+          className="px-3 py-1.5 rounded-full text-[12px] font-semibold border"
+          style={filter === f.key
+            ? { background: f.color, borderColor: f.color, color: '#fff' }
+            : { borderColor: '#e2e8f0', color: '#64748b' }}>
+          {f.label}
+        </button>
+      ))}
+    </div>
+  )
 
   if (acts === null) {
     return <div className="p-10 text-center text-slate-400"><Loader2 className="animate-spin inline" /></div>
@@ -85,6 +109,10 @@ export default function ActivityView({ trip, members, refreshKey }) {
 
   return (
     <div className="space-y-4">
+      {chips}
+      {shown.length === 0 && (
+        <div className="glass p-8 text-center text-slate-400 text-sm">No activity in this filter.</div>
+      )}
       {groups.map((g, gi) => (
         <div key={gi}>
           <div className="text-[11px] font-bold uppercase tracking-wide text-slate-400 mb-1.5 px-1">{g.label}</div>
