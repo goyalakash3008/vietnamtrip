@@ -10,7 +10,7 @@ export default function Modal({ title, onClose, children, footer }) {
   }, [onClose])
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
+    <div data-noswipe className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
       onClick={onClose}>
       <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-[2px]" />
       <div onClick={e => e.stopPropagation()}

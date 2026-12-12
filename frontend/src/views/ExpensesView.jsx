@@ -99,7 +99,7 @@ export default function ExpensesView({ trip, members, onChange, refreshKey, rate
       {!canAdd && <p className="text-[12px] text-slate-400 text-center">Add people on the People tab first.</p>}
 
       {/* Per-person KPI cards — single row, horizontal scroll */}
-      <div className="flex gap-2.5 overflow-x-auto no-scrollbar pb-1 -mx-1 px-1">
+      <div data-noswipe className="flex gap-2.5 overflow-x-auto no-scrollbar pb-1 -mx-1 px-1">
         <div className="glass p-3 border-l-4 min-w-[158px] shrink-0" style={{ borderLeftColor: '#0d2b52' }}>
           <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 truncate">Total spend</div>
           <div className="text-lg font-extrabold text-[#15406e] tnum mt-0.5 truncate">{inr(total)}</div>

@@ -61,6 +61,25 @@ export default function App() {
     }
   }, [])
 
+  // Swipe left/right to move between tabs (mobile). Ignores vertical scrolls and any
+  // swipe that starts on a [data-noswipe] element (the header, horizontally-scrolling
+  // strips, open modals).
+  const touchRef = useRef(null)
+  const onTouchStart = (e) => {
+    if (e.touches.length !== 1 || e.target.closest?.('[data-noswipe]')) { touchRef.current = null; return }
+    touchRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }
+  }
+  const onTouchEnd = (e) => {
+    const s = touchRef.current; touchRef.current = null
+    if (!s) return
+    const t = e.changedTouches[0]
+    const dx = t.clientX - s.x, dy = t.clientY - s.y
+    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.8) return   // not a clear horizontal swipe
+    const i = NAV.findIndex(n => n.key === tab)
+    if (dx < 0 && i < NAV.length - 1) setTab(NAV[i + 1].key)             // swipe left → next tab
+    else if (dx > 0 && i > 0) setTab(NAV[i - 1].key)                     // swipe right → previous tab
+  }
+
   const bump = () => setRefreshKey(k => k + 1)
 
   useEffect(() => {
@@ -112,10 +131,10 @@ export default function App() {
 
   return (
     <div className="min-h-screen" style={{ '--app-header-h': `${headerH}px` }}>
-      <div className="max-w-5xl mx-auto px-3 md:px-6 py-3 md:py-5">
+      <div className="max-w-5xl mx-auto px-3 md:px-6 py-3 md:py-5" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
 
         {/* ── Header: logo + user, orange top accent, scrolling tab nav ── */}
-        <header ref={headerRef}
+        <header ref={headerRef} data-noswipe
           className="bg-white rounded-2xl shadow-sm border border-slate-200 border-t-4 border-t-[#f15a29] mb-4 relative z-50 sticky top-0">
           <div className="px-4 md:px-6 py-3 flex items-center gap-2.5">
             <VNMark size={34} className="shrink-0" />
