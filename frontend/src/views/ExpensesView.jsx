@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Plus, Loader2, Trash2, Receipt, Paperclip, Search, User } from 'lucide-react'
+import { Plus, Loader2, Trash2, Receipt, Paperclip, Search, User, Pencil } from 'lucide-react'
 import { api } from '../api'
 import { fmt, fmtDate, approxINR } from '../format'
 import ExpenseModal from '../components/ExpenseModal'
@@ -217,6 +217,9 @@ export default function ExpensesView({ trip, members, onChange, refreshKey, rate
                     {e.orig_currency === 'INR' ? 'INR' : (approxINR(e.orig_amount, e.orig_currency, rates) || e.orig_currency)}
                   </div>
                 </div>
+                <button onClick={(ev) => { ev.stopPropagation(); setModal(e) }} className="text-slate-300 hover:text-[#15406e] p-1 shrink-0" aria-label="Edit expense">
+                  <Pencil size={15} />
+                </button>
                 <button onClick={(ev) => del(e, ev)} className="text-slate-300 hover:text-red-500 p-1 shrink-0" aria-label="Delete">
                   <Trash2 size={15} />
                 </button>
