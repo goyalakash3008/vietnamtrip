@@ -79,8 +79,11 @@ export default function ActivityView({ trip, members, refreshKey }) {
   const deletedKeys = new Set((acts || []).filter(a => a.action === 'delete').map(keyOf))
   const originKeys = new Set((acts || []).filter(a => a.action !== 'delete').map(keyOf))
   const detailByKey = {}
+  const deleteInfoByKey = {}   // key -> { actor, at } of who deleted it and when (latest wins)
   for (const a of acts || []) {
-    if (a.action !== 'delete') { const k = keyOf(a); if (!detailByKey[k]) detailByKey[k] = a.detail || {} }
+    const k = keyOf(a)
+    if (a.action === 'delete') { if (!deleteInfoByKey[k]) deleteInfoByKey[k] = { actor: a.actor, at: a.created_at } }
+    else if (!detailByKey[k]) detailByKey[k] = a.detail || {}
   }
 
   const shown = (acts || []).filter(a => filter === 'all' || a.entity === filter)
@@ -157,6 +160,7 @@ export default function ActivityView({ trip, members, refreshKey }) {
               const info = describe(a, nameOf, detailByKey)
               // A surviving "added/edited" row whose item was later deleted: strike it + badge.
               const struck = a.action !== 'delete' && deletedKeys.has(keyOf(a))
+              const del = struck ? deleteInfoByKey[keyOf(a)] : null
               return (
                 <div key={a.id} className="flex items-center gap-3 px-3 py-2.5">
                   <div className="w-8 h-8 rounded-full flex items-center justify-center text-white shrink-0"
@@ -172,7 +176,11 @@ export default function ActivityView({ trip, members, refreshKey }) {
                         <span className="text-[9px] font-bold uppercase tracking-wide text-red-500 bg-red-50 px-1.5 py-0.5 rounded">Deleted</span>
                       )}
                     </div>
-                    <div className="text-[11px] text-slate-400">{relTime(a.created_at)}</div>
+                    <div className="text-[11px] text-slate-400">
+                      {del
+                        ? <>Deleted by <span className="font-semibold text-slate-500">{del.actor}</span> · {relTime(del.at)}</>
+                        : relTime(a.created_at)}
+                    </div>
                   </div>
                   {info.amount && (
                     <div className={`text-sm font-semibold tnum shrink-0 ${struck ? 'text-slate-400 line-through' : 'text-slate-600'}`}>{info.amount}</div>
