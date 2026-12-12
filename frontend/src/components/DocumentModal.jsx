@@ -73,7 +73,7 @@ export default function DocumentModal({ trip, members, doc, onClose, onSaved }) 
             className={`px-3 py-1.5 rounded-full text-[12px] font-semibold border inline-flex items-center gap-1.5 ${type === t.key
               ? 'text-white' : 'border-slate-200 text-slate-500'}`}
             style={type === t.key ? { background: t.color, borderColor: t.color } : {}}>
-            <t.icon size={13} /> {t.key}
+            <t.icon size={13} /> {t.short}
           </button>
         ))}
       </div>

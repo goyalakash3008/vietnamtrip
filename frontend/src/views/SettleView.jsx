@@ -27,7 +27,12 @@ export default function SettleView({ trip, members, rates, refreshKey, onChange 
   const personColor = (id) => PERSON_COLORS[Math.abs(id) % PERSON_COLORS.length]
   const initial = (name) => (name || '?').trim().charAt(0).toUpperCase()
   const inr = (v) => `≈ ₹${Math.round(Math.abs(v || 0)).toLocaleString('en-IN')}`
-  const ranked = bal ? [...(bal.members || [])].sort((a, b) => b.approx_base - a.approx_base) : []
+  // Pending balances first (biggest owed → owing), settled people pushed to the end.
+  const ranked = bal ? [...(bal.members || [])].sort((a, b) => {
+    const sa = Math.abs(a.approx_base) <= 0.5, sb = Math.abs(b.approx_base) <= 0.5
+    if (sa !== sb) return sa ? 1 : -1
+    return b.approx_base - a.approx_base
+  }) : []
 
   return (
     <div className="space-y-4">

@@ -59,18 +59,13 @@ export default function DocumentsView({ trip, members }) {
         </div>
         {presentTypes.length > 1 && (
           <div className="flex flex-wrap gap-1.5 mt-3">
-            <button onClick={() => setCat('all')}
-              className={`px-3 py-1.5 rounded-full text-[12px] font-semibold border ${cat === 'all'
-                ? 'border-[#15406e] bg-[var(--navy-light)] text-[#15406e]' : 'border-slate-200 text-slate-500'}`}>
-              All
-            </button>
             {presentTypes.map(t => (
               <button key={t.key} onClick={() => setCat(c => c === t.key ? 'all' : t.key)}
                 className="px-3 py-1.5 rounded-full text-[12px] font-semibold border inline-flex items-center gap-1.5"
                 style={cat === t.key
                   ? { background: t.color, borderColor: t.color, color: '#fff' }
                   : { borderColor: '#e2e8f0', color: '#64748b' }}>
-                <t.icon size={13} /> {t.key}
+                <t.icon size={13} /> {t.short}
               </button>
             ))}
           </div>
@@ -101,7 +96,7 @@ export default function DocumentsView({ trip, members }) {
                   <div className="min-w-0 flex-1">
                     <div className="font-semibold text-slate-700 text-sm truncate">{d.title}</div>
                     <div className="flex flex-wrap items-center gap-1 mt-0.5">
-                      <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded-md" style={{ background: `${t.color}1f`, color: t.color }}>{d.doc_type}</span>
+                      <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded-md" style={{ background: `${t.color}1f`, color: t.color }}>{t.short}</span>
                       {d.members?.map(m => (
                         <span key={m.id} title={m.name}
                           className="text-[10px] font-bold px-1.5 py-0.5 rounded-md text-white"
