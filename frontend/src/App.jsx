@@ -36,6 +36,7 @@ export default function App() {
   const [config, setConfig] = useState(null)
   const [user, setUser] = useState(null)
   const [tab, setTab] = useState('expenses')
+  const [dir, setDir] = useState(null)   // 'next' | 'prev' — drives the slide-in animation
   const [userMenuOpen, setUserMenuOpen] = useState(false)
 
   const [trips, setTrips] = useState(null)
@@ -64,6 +65,15 @@ export default function App() {
   // Swipe left/right to move between tabs (mobile). Ignores vertical scrolls and any
   // swipe that starts on a [data-noswipe] element (the header, horizontally-scrolling
   // strips, open modals).
+  // Change tab with a direction, so the view can slide in from the correct side.
+  const goTab = (key) => {
+    const from = NAV.findIndex(n => n.key === tab)
+    const to = NAV.findIndex(n => n.key === key)
+    if (to === from || to < 0) return
+    setDir(to > from ? 'next' : 'prev')
+    setTab(key)
+  }
+
   const touchRef = useRef(null)
   const onTouchStart = (e) => {
     if (e.touches.length !== 1 || e.target.closest?.('[data-noswipe]')) { touchRef.current = null; return }
@@ -76,8 +86,8 @@ export default function App() {
     const dx = t.clientX - s.x, dy = t.clientY - s.y
     if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.8) return   // not a clear horizontal swipe
     const i = NAV.findIndex(n => n.key === tab)
-    if (dx < 0 && i < NAV.length - 1) setTab(NAV[i + 1].key)             // swipe left → next tab
-    else if (dx > 0 && i > 0) setTab(NAV[i - 1].key)                     // swipe right → previous tab
+    if (dx < 0 && i < NAV.length - 1) goTab(NAV[i + 1].key)              // swipe left → next tab
+    else if (dx > 0 && i > 0) goTab(NAV[i - 1].key)                      // swipe right → previous tab
   }
 
   const bump = () => setRefreshKey(k => k + 1)
@@ -183,7 +193,7 @@ export default function App() {
 
           <nav className="px-2 md:px-4 flex items-center gap-1 border-t border-slate-100 overflow-x-auto no-scrollbar">
             {NAV.map(({ key, label, icon: Icon }) => (
-              <button key={key} onClick={() => setTab(key)}
+              <button key={key} onClick={() => goTab(key)}
                 className={`flex items-center gap-2 px-3 md:px-4 py-3 text-sm font-semibold whitespace-nowrap shrink-0 border-b-2 -mb-px transition-all
                   ${tab === key ? 'border-[#f15a29] text-[#f15a29]' : 'border-transparent text-slate-500 hover:text-[#0d2b52]'}`}>
                 <Icon size={16} />{label}
@@ -205,12 +215,14 @@ export default function App() {
                 <span className="section-bar" />
                 <div><h2 className="section-title">{(NAV.find(n => n.key === tab) || NAV[0]).label}</h2></div>
               </div>
-              {currentTrip && tab === 'expenses' && <ExpensesView trip={currentTrip} members={members} onChange={bump} refreshKey={refreshKey} rates={rates} />}
-              {currentTrip && tab === 'balances' && <BalancesView trip={currentTrip} refreshKey={refreshKey} />}
-              {currentTrip && tab === 'people'   && <PeopleView trip={currentTrip} user={user} key={refreshKey} />}
-              {currentTrip && tab === 'settle'   && <SettleView trip={currentTrip} members={members} rates={rates} refreshKey={refreshKey} onChange={bump} />}
-              {currentTrip && tab === 'docs'     && <DocumentsView trip={currentTrip} members={members} />}
-              {currentTrip && tab === 'activity' && <ActivityView trip={currentTrip} members={members} refreshKey={refreshKey} />}
+              <div key={tab} className={dir === 'prev' ? 'tab-slide-prev' : dir === 'next' ? 'tab-slide-next' : ''}>
+                {currentTrip && tab === 'expenses' && <ExpensesView trip={currentTrip} members={members} onChange={bump} refreshKey={refreshKey} rates={rates} />}
+                {currentTrip && tab === 'balances' && <BalancesView trip={currentTrip} refreshKey={refreshKey} />}
+                {currentTrip && tab === 'people'   && <PeopleView trip={currentTrip} user={user} key={refreshKey} />}
+                {currentTrip && tab === 'settle'   && <SettleView trip={currentTrip} members={members} rates={rates} refreshKey={refreshKey} onChange={bump} />}
+                {currentTrip && tab === 'docs'     && <DocumentsView trip={currentTrip} members={members} />}
+                {currentTrip && tab === 'activity' && <ActivityView trip={currentTrip} members={members} refreshKey={refreshKey} />}
+              </div>
             </section>
           </>
         )}
