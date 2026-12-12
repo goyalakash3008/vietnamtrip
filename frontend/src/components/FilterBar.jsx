@@ -11,9 +11,9 @@ export default function FilterBar({ members, categories, value, onChange }) {
       <div className="flex items-center gap-2 min-w-0">
         <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Paid by</span>
         <div className="flex flex-wrap gap-1">
-          <Chip on={value.spender === 'all'} onClick={() => set({ spender: 'all' })}>All</Chip>
           {members.filter(m => m.active).map(m => (
-            <Chip key={m.id} on={value.spender === m.id} onClick={() => set({ spender: m.id })}>{m.display_name}</Chip>
+            <Chip key={m.id} on={value.spender === m.id}
+              onClick={() => set({ spender: value.spender === m.id ? 'all' : m.id })}>{m.display_name}</Chip>
           ))}
         </div>
       </div>
