@@ -183,9 +183,15 @@ export default function ExpensesView({ trip, members, onChange, refreshKey, rate
           </div>
         ) : (
           <div className="space-y-2">
-            {filtered.map(e => (
+            {filtered.map(e => {
+              const [day, mon] = fmtDate(e.spent_at).split(' ')
+              return (
               <div key={e.id} onClick={() => setModal(e)}
                 className="border border-[var(--border)] rounded-xl px-3 py-2.5 flex items-center gap-3 cursor-pointer hover:bg-slate-50 transition-colors">
+                <div className="shrink-0 w-9 text-center leading-none">
+                  <div className="text-[15px] font-bold text-[#15406e] tnum">{day}</div>
+                  <div className="text-[10px] font-semibold text-slate-400 uppercase mt-0.5">{mon}</div>
+                </div>
                 <div className="min-w-0 flex-1">
                   <div className="font-semibold text-slate-700 text-sm truncate">{e.description || e.category}</div>
                   <div className="flex flex-wrap items-center gap-1 mt-1">
@@ -196,7 +202,7 @@ export default function ExpensesView({ trip, members, onChange, refreshKey, rate
                     <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 inline-flex items-center gap-1">
                       <User size={10} /> {nameOf(e.paid_by_member_id)}
                     </span>
-                    <span className="text-[11px] text-slate-400">{fmtDate(e.spent_at)} · split {e.splits.length}</span>
+                    <span className="text-[11px] text-slate-400">split {e.splits.length}</span>
                     {e.created_by_name && e.created_by_name !== nameOf(e.paid_by_member_id) && (
                       <span className="text-[11px] text-slate-400">· added by {e.created_by_name}</span>
                     )}
@@ -215,7 +221,8 @@ export default function ExpensesView({ trip, members, onChange, refreshKey, rate
                   <Trash2 size={15} />
                 </button>
               </div>
-            ))}
+              )
+            })}
           </div>
         )}
       </div>
