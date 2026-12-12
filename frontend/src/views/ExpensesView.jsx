@@ -92,7 +92,10 @@ export default function ExpensesView({ trip, members, onChange, refreshKey, rate
 
   return (
     <div className="space-y-4">
-      <FilterBar members={payerMembers} categories={categories} value={filters} onChange={setFilters} />
+      {/* Keep the Paid-by / Category filters pinned below the header while the list scrolls. */}
+      <div className="sticky z-20 pt-1 pb-2 bg-[#eef1f6]/85 backdrop-blur-sm" style={{ top: 'var(--app-header-h, 0px)' }}>
+        <FilterBar members={payerMembers} categories={categories} value={filters} onChange={setFilters} />
+      </div>
       {!canAdd && <p className="text-[12px] text-slate-400 text-center">Add people on the People tab first.</p>}
 
       {/* Per-person KPI cards — single row, horizontal scroll */}
