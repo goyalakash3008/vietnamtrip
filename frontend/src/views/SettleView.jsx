@@ -23,7 +23,9 @@ export default function SettleView({ trip, members, rates, refreshKey, onChange 
 
   const owes = bal?.owes || []
   const canAdd = members.filter(m => m.active).length > 1
-  const chip = "text-[12px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600"
+  const PERSON_COLORS = ['#f15a29', '#3b82f6', '#8b5cf6', '#ec4899', '#0ea5a3', '#f6b93b', '#ef4444']
+  const personColor = (id) => PERSON_COLORS[Math.abs(id) % PERSON_COLORS.length]
+  const initial = (name) => (name || '?').trim().charAt(0).toUpperCase()
 
   return (
     <div className="space-y-4">
@@ -47,11 +49,15 @@ export default function SettleView({ trip, members, rates, refreshKey, onChange 
         ) : (
           <div className="space-y-2">
             {owes.map((o, i) => (
-              <div key={i} className="border border-[var(--border)] rounded-xl px-3 py-2.5 flex items-center gap-2">
-                <span className={chip}>{o.from_name}</span>
-                <ArrowRight size={13} className="text-slate-300" />
-                <span className={`${chip} flex-1`}>{o.to_name}</span>
-                <div className="text-right mr-1">
+              <div key={i} className="border border-[var(--border)] rounded-xl px-3 py-2.5 flex items-center gap-2.5">
+                <span className="w-7 h-7 rounded-full flex items-center justify-center text-white text-[11px] font-bold shrink-0"
+                  style={{ background: personColor(o.from_member_id) }}>{initial(o.from_name)}</span>
+                <div className="min-w-0 flex-1 flex items-center gap-1.5 text-sm">
+                  <span className="font-semibold text-slate-700 truncate">{o.from_name}</span>
+                  <ArrowRight size={13} className="text-slate-300 shrink-0" />
+                  <span className="font-semibold text-slate-700 truncate">{o.to_name}</span>
+                </div>
+                <div className="text-right shrink-0">
                   <div className="font-bold text-[#15406e] tnum">{fmt(o.amount, o.currency)}</div>
                   {approxINR(o.amount, o.currency, bal.rates) && (
                     <div className="text-[11px] text-slate-400">{approxINR(o.amount, o.currency, bal.rates)}</div>
