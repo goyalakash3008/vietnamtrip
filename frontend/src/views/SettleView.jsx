@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Loader2, ArrowRight, Plus, Trash2, HandCoins, CheckCircle2 } from 'lucide-react'
 import { api } from '../api'
-import { fmt, fmtDate, approxINR } from '../format'
+import { fmt, fmtDate, fmtSigned, approxINR } from '../format'
 import SettlementModal from '../components/SettlementModal'
 
 export default function SettleView({ trip, members, rates, refreshKey, onChange }) {
@@ -26,9 +26,38 @@ export default function SettleView({ trip, members, rates, refreshKey, onChange 
   const PERSON_COLORS = ['#f15a29', '#3b82f6', '#8b5cf6', '#ec4899', '#0ea5a3', '#f6b93b', '#ef4444']
   const personColor = (id) => PERSON_COLORS[Math.abs(id) % PERSON_COLORS.length]
   const initial = (name) => (name || '?').trim().charAt(0).toUpperCase()
+  const inr = (v) => `≈ ₹${Math.round(Math.abs(v || 0)).toLocaleString('en-IN')}`
+  const ranked = bal ? [...(bal.members || [])].sort((a, b) => b.approx_base - a.approx_base) : []
 
   return (
     <div className="space-y-4">
+      {/* Per-person net — single row, horizontal scroll (where each person stands) */}
+      {ranked.length > 0 && (
+        <div data-noswipe className="flex gap-2.5 overflow-x-auto no-scrollbar pb-1 -mx-1 px-1">
+          {ranked.map((m, i) => {
+            const net = m.approx_base
+            const entries = Object.entries(m.balances)
+            return (
+              <div key={m.member_id} className="glass p-3 border-l-4 min-w-[158px] shrink-0" style={{ borderLeftColor: PERSON_COLORS[i % PERSON_COLORS.length] }}>
+                <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 truncate">{m.display_name}</div>
+                <div className={`text-base font-extrabold tnum mt-0.5 truncate ${net > 0.5 ? 'text-emerald-600' : net < -0.5 ? 'text-red-500' : 'text-slate-500'}`}>
+                  {net > 0.5 ? `is owed ${inr(net)}` : net < -0.5 ? `owes ${inr(net)}` : 'settled'}
+                </div>
+                {entries.length > 0 && (
+                  <div className="flex flex-wrap gap-1 mt-1.5">
+                    {entries.map(([ccy, amt]) => (
+                      <span key={ccy} className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-md tnum ${amt > 0 ? 'bg-emerald-50 text-emerald-600' : 'bg-red-50 text-red-500'}`}>
+                        {fmtSigned(amt, ccy)}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      )}
+
       {/* Suggested transfers */}
       <div className="glass p-4">
         <div className="flex items-center justify-between gap-3 mb-3">

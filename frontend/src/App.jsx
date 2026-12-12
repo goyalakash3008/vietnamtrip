@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  Receipt, Scale, HandCoins, Users, LogOut, Loader2, Plus, PlaneTakeoff, FolderOpen, Activity,
+  Receipt, HandCoins, Users, LogOut, Loader2, Plus, PlaneTakeoff, FolderOpen, Activity,
 } from 'lucide-react'
 import { api, getToken, setToken } from './api'
 import VNMark from './components/Logo'
@@ -8,7 +8,6 @@ import LoginScreen from './LoginScreen'
 import CreateTripModal from './components/CreateTripModal'
 import RatesStrip from './components/RatesStrip'
 import ExpensesView from './views/ExpensesView'
-import BalancesView from './views/BalancesView'
 import PeopleView from './views/PeopleView'
 import SettleView from './views/SettleView'
 import DocumentsView from './views/DocumentsView'
@@ -24,7 +23,6 @@ function adoptFragmentToken() {
 
 const NAV = [
   { key: 'expenses', label: 'Expenses', icon: Receipt },
-  { key: 'balances', label: 'Balances', icon: Scale },
   { key: 'settle',   label: 'Settle up', icon: HandCoins },
   { key: 'docs',     label: 'Documents', icon: FolderOpen },
   { key: 'activity', label: 'Activity', icon: Activity },
@@ -273,7 +271,6 @@ export default function App() {
               </div>
               <div key={tab} className={dir === 'prev' ? 'tab-slide-prev' : dir === 'next' ? 'tab-slide-next' : ''}>
                 {currentTrip && tab === 'expenses' && <ExpensesView trip={currentTrip} members={members} onChange={bump} refreshKey={refreshKey} rates={rates} />}
-                {currentTrip && tab === 'balances' && <BalancesView trip={currentTrip} refreshKey={refreshKey} />}
                 {currentTrip && tab === 'people'   && <PeopleView trip={currentTrip} user={user} key={refreshKey} />}
                 {currentTrip && tab === 'settle'   && <SettleView trip={currentTrip} members={members} rates={rates} refreshKey={refreshKey} onChange={bump} />}
                 {currentTrip && tab === 'docs'     && <DocumentsView trip={currentTrip} members={members} />}
