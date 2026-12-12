@@ -217,12 +217,14 @@ export default function ExpensesView({ trip, members, onChange, refreshKey, rate
                     {e.orig_currency === 'INR' ? 'INR' : (approxINR(e.orig_amount, e.orig_currency, rates) || e.orig_currency)}
                   </div>
                 </div>
-                <button onClick={(ev) => { ev.stopPropagation(); setModal(e) }} className="text-slate-300 hover:text-[#15406e] p-1 shrink-0" aria-label="Edit expense">
-                  <Pencil size={15} />
-                </button>
-                <button onClick={(ev) => del(e, ev)} className="text-slate-300 hover:text-red-500 p-1 shrink-0" aria-label="Delete">
-                  <Trash2 size={15} />
-                </button>
+                <div className="flex flex-col items-center shrink-0 -my-1">
+                  <button onClick={(ev) => { ev.stopPropagation(); setModal(e) }} className="text-slate-300 hover:text-[#15406e] p-1" aria-label="Edit expense">
+                    <Pencil size={15} />
+                  </button>
+                  <button onClick={(ev) => del(e, ev)} className="text-slate-300 hover:text-red-500 p-1" aria-label="Delete">
+                    <Trash2 size={15} />
+                  </button>
+                </div>
               </div>
               )
             })}
