@@ -74,21 +74,77 @@ export default function App() {
     setTab(key)
   }
 
-  const touchRef = useRef(null)
-  const onTouchStart = (e) => {
-    if (e.touches.length !== 1 || e.target.closest?.('[data-noswipe]')) { touchRef.current = null; return }
-    touchRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }
-  }
-  const onTouchEnd = (e) => {
-    const s = touchRef.current; touchRef.current = null
-    if (!s) return
-    const t = e.changedTouches[0]
-    const dx = t.clientX - s.x, dy = t.clientY - s.y
-    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.8) return   // not a clear horizontal swipe
-    const i = NAV.findIndex(n => n.key === tab)
-    if (dx < 0 && i < NAV.length - 1) goTab(NAV[i + 1].key)              // swipe left → next tab
-    else if (dx > 0 && i > 0) goTab(NAV[i - 1].key)                      // swipe right → previous tab
-  }
+  // Drag-to-follow tab switching (mobile): the current page stays put (so sticky layout
+  // keeps working) while a frosted, blurred panel for the destination tab follows your
+  // finger in from the edge. Release past a third of the screen to commit — only then is
+  // the real tab mounted, so there's no extra pageload cost. Otherwise it snaps back.
+  const tabRef = useRef(tab); tabRef.current = tab
+  const goTabRef = useRef(goTab); goTabRef.current = goTab
+  const overlayRef = useRef(null)
+  const dragRef = useRef(null)
+  const [peek, setPeek] = useState(null)   // { dir, label, Icon } while dragging
+
+  useEffect(() => {
+    const W = () => window.innerWidth
+    const neighbor = (dir) => {
+      const i = NAV.findIndex(n => n.key === tabRef.current)
+      const j = dir === 'next' ? i + 1 : i - 1
+      return (j >= 0 && j < NAV.length) ? NAV[j] : null
+    }
+    const place = (dx, dir) => {
+      const o = overlayRef.current; if (!o) return
+      const pct = (Math.max(-W(), Math.min(W(), dx)) / W()) * 100
+      o.style.transition = 'none'; o.style.opacity = '1'
+      o.style.transform = dir === 'next' ? `translateX(${100 + pct}%)` : `translateX(${-100 + pct}%)`
+    }
+    const finish = (commit, dir) => {
+      const o = overlayRef.current
+      if (o) {
+        o.style.transition = 'transform .22s ease-out, opacity .22s ease-out'
+        if (commit) { o.style.transform = 'translateX(0%)'; o.style.opacity = '0' }
+        else { o.style.transform = dir === 'next' ? 'translateX(100%)' : 'translateX(-100%)' }
+      }
+      if (commit) { const nb = neighbor(dir); if (nb) goTabRef.current(nb.key) }
+      setTimeout(() => setPeek(null), 240)
+    }
+    const onStart = (e) => {
+      if (e.touches.length !== 1 || e.target.closest?.('[data-noswipe]')) { dragRef.current = null; return }
+      dragRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, locked: null, dir: null, dx: 0 }
+    }
+    const onMove = (e) => {
+      const d = dragRef.current; if (!d) return
+      const t = e.touches[0]
+      const dx = t.clientX - d.x, dy = t.clientY - d.y
+      if (d.locked === null) {
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return
+        if (Math.abs(dx) <= Math.abs(dy)) { d.locked = 'v'; return }     // vertical → let it scroll
+        const dir = dx < 0 ? 'next' : 'prev'
+        const nb = neighbor(dir)
+        if (!nb) { d.locked = 'blocked'; return }                        // no tab that way
+        d.locked = 'h'; d.dir = dir
+        setPeek({ dir, label: nb.label, Icon: nb.icon })
+      }
+      if (d.locked !== 'h') return
+      e.preventDefault()
+      d.dx = d.dir === 'next' ? Math.min(0, dx) : Math.max(0, dx)
+      place(d.dx, d.dir)
+    }
+    const onEnd = () => {
+      const d = dragRef.current; dragRef.current = null
+      if (!d || d.locked !== 'h') return
+      finish(Math.abs(d.dx) > W() * 0.33, d.dir)
+    }
+    document.addEventListener('touchstart', onStart, { passive: true })
+    document.addEventListener('touchmove', onMove, { passive: false })
+    document.addEventListener('touchend', onEnd, { passive: true })
+    document.addEventListener('touchcancel', onEnd, { passive: true })
+    return () => {
+      document.removeEventListener('touchstart', onStart)
+      document.removeEventListener('touchmove', onMove)
+      document.removeEventListener('touchend', onEnd)
+      document.removeEventListener('touchcancel', onEnd)
+    }
+  }, [])
 
   const bump = () => setRefreshKey(k => k + 1)
 
@@ -141,7 +197,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen" style={{ '--app-header-h': `${headerH}px` }}>
-      <div className="max-w-5xl mx-auto px-3 md:px-6 py-3 md:py-5" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+      <div className="max-w-5xl mx-auto px-3 md:px-6 py-3 md:py-5">
 
         {/* ── Header: logo + user, orange top accent, scrolling tab nav ── */}
         <header ref={headerRef} data-noswipe
@@ -229,6 +285,20 @@ export default function App() {
       </div>
 
       {showNewTrip && <CreateTripModal onClose={() => setShowNewTrip(false)} onCreated={onTripCreated} />}
+
+      {/* Drag-to-follow: a frosted, blurred peek of the destination tab that tracks the finger. */}
+      {peek && (
+        <div ref={overlayRef}
+          className="fixed inset-0 z-40 flex items-center justify-center bg-white/40 backdrop-blur-md"
+          style={{ transform: peek.dir === 'next' ? 'translateX(100%)' : 'translateX(-100%)', willChange: 'transform' }}>
+          <div className="flex flex-col items-center gap-2.5">
+            <div className="w-14 h-14 rounded-2xl bg-white shadow-md flex items-center justify-center text-[#f15a29]">
+              <peek.Icon size={26} />
+            </div>
+            <div className="text-base font-bold text-[#15406e]">{peek.label}</div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
